@@ -1,8 +1,7 @@
-"""Pure functions for creating and validating individual employees."""
+"""Employee creation, cohort eligibility and organisational assignments."""
 import random
-from datetime import datetime, timedelta
+from datetime import date, timedelta
 
-import numpy as np
 from dateutil.relativedelta import relativedelta
 
 from hr_generator.config import (
@@ -90,330 +89,213 @@ def get_age_adjusted_position_weights(age, lang_data):
 
 
 def adjust_organization_by_position(employee, position_data, position):
-    """Nullify org levels based on position hierarchy."""
-    if position in position_data["hierarchy"]["executive"]:
-        employee["org_lv2"] = None
-        employee["org_lv3"] = None
-        employee["org_lv4"] = None
-    elif position in position_data["hierarchy"]["director"]:
-        employee["org_lv3"] = None
-        employee["org_lv4"] = None
-    elif position in position_data["hierarchy"]["manager"]:
-        employee["org_lv4"] = None
+    """Keep the hierarchy contiguous, including optional fifth and sixth levels."""
+    hierarchy = position_data["hierarchy"]
+    if position in hierarchy["executive"]:
+        depth = 1
+    elif position in hierarchy["director"]:
+        depth = 2
+    elif position in hierarchy["manager"]:
+        depth = 3
+    else:
+        return employee
+    for level in range(depth + 1, 7):
+        key = f"org_lv{level}"
+        if key in employee:
+            employee[key] = None
     return employee
 
 
-def calculate_salary(base_range, job_grade, age_factor=0.5):
-    """Calculate salary within the job grade's band with random variation.
+def assign_department(employee, department, config, lang_data, rng):
+    """Assign a valid path and a job in it after hiring, transfer or secondment."""
+    org = lang_data["organizations"]
+    key = get_department_key(department)
+    depth = config.org_depth
+    employee["org_lv2"] = department
+    employee["org_lv3"] = rng.choice(org["org_lv3"][key]) if depth >= 3 else None
+    employee["org_lv4"] = rng.choice(org["org_lv4"]) if depth >= 4 else None
+    japanese = config.language == "Japanese"
+    if depth >= 5:
+        unit = "ユニット" if japanese else "Unit"
+        employee["org_lv5"] = f"{unit} {rng.choice('ABC')}"
+    if depth >= 6:
+        group = "グループ" if japanese else "Group"
+        employee["org_lv6"] = f"{group} {rng.randint(1, 3)}"
 
-    Args:
-        base_range: (min_salary, max_salary) tuple from config.
-        job_grade: Grade string like "Lv1" ~ "Lv6".
-        age_factor: 0.0 (youngest) to 1.0 (oldest) within the grade band.
-                    Used to bias older employees toward the upper end (C3).
-
-    Returns:
-        Salary rounded to nearest 1000.
-    """
-    min_salary, max_salary = base_range
-    salary_span = max_salary - min_salary
-
-    band_low, band_high = JOB_GRADE_SALARY_BANDS[job_grade]
-    grade_min = min_salary + salary_span * band_low
-    grade_max = min_salary + salary_span * band_high
-
-    # Blend age_factor with randomness: 60% age influence, 40% random
-    random_component = random.random()
-    blended = age_factor * 0.6 + random_component * 0.4
-
-    salary = grade_min + (grade_max - grade_min) * blended
-    return round(salary, -3)
-
-
-def adjust_salary_by_performance(current_salary, performance):
-    """Adjust salary based on performance evaluation."""
-    adjustment_rate = SALARY_ADJUSTMENT_RATES.get(performance, 1.0)
-    return round(current_salary * adjustment_rate, -3)
-
-
-def _build_position_hierarchy(lang_data):
-    """Build position -> numeric level mapping."""
-    return {
-        lang_data["positions"]["choices"][i]: 1 + (i * 0.5)
-        for i in range(len(lang_data["positions"]["choices"]))
-    }
-
-
-def _build_position_to_grade(lang_data):
-    """Build position -> grade string mapping."""
-    return {
-        lang_data["positions"]["choices"][i]: f"Lv{i+1}"
-        for i in range(len(lang_data["positions"]["choices"]))
-    }
-
-
-def _generate_hire_date(config, lang_data, current_date, position_index):
-    """Generate a hire date with seasonality (C2) and tenure-position correlation (A2).
-
-    Args:
-        config: GeneratorConfig.
-        lang_data: Language-specific data.
-        current_date: Current datetime.
-        position_index: 0 (Staff) to 5 (C-level).
-
-    Returns:
-        hire_date as datetime.
-    """
-    language = config.language
-
-    # A2: Senior positions get longer tenure
-    # Staff: 0-10 years, Team Lead: 2-12, Manager: 5-15, GM: 8-18, VP: 10-20, C-level: 12-20
-    min_tenure_years = min(position_index * 2, 12)
-    max_tenure_years = min(10 + position_index * 2, 20)
-    tenure_days = random.randint(min_tenure_years * 365, max_tenure_years * 365)
-
-    # C2: Hire month seasonality
-    month_weights = HIRE_MONTH_WEIGHTS.get(language, HIRE_MONTH_WEIGHTS["English"])
-    months = list(month_weights.keys())
-    weights = list(month_weights.values())
-    hire_month = random.choices(months, weights=weights, k=1)[0]
-
-    # Build the hire date
-    base_date = current_date - timedelta(days=tenure_days)
-    # Replace month with seasonal month, keeping the year
-    try:
-        hire_date = base_date.replace(month=hire_month, day=1)
-    except ValueError:
-        hire_date = base_date.replace(month=hire_month, day=1)
-
-    # Ensure not in the future
-    if hire_date > current_date:
-        hire_date = hire_date.replace(year=hire_date.year - 1)
-
-    return hire_date
-
-
-def _generate_new_grad_hire_date(current_date):
-    """Generate April 1st hire date for Japanese new graduates (C5)."""
-    # Pick a random year in the past 0-3 years
-    years_ago = random.randint(0, 3)
-    year = current_date.year - years_ago
-    hire_date = datetime(year, 4, 1)
-    if hire_date > current_date:
-        hire_date = datetime(year - 1, 4, 1)
-    return hire_date
-
-
-def create_employee(config, lang_data, fake, employee_id):
-    """Create a single employee dict. Always returns a valid employee."""
-    position_to_grade = _build_position_to_grade(lang_data)
-    current_date = datetime.now()
-
-    employee = {}
-
-    # Basic information
-    employee["emp_id"] = f"EMP{str(employee_id).zfill(6)}"
-    employee["name"] = fake.name()
-
-    # Birth date from age range
-    from_date = current_date - relativedelta(years=config.age_range[1])
-    to_date = current_date - relativedelta(years=config.age_range[0])
-    birth_date = fake.date_between_dates(date_start=from_date, date_end=to_date)
-    employee["birth_date"] = birth_date.strftime("%Y-%m-%d")
-
-    # Calculate age for age-dependent logic
-    age = (current_date.date() - birth_date).days / 365.25
-
-    employee["gender"] = random.choices(
-        lang_data["genders"]["choices"],
-        weights=lang_data["genders"]["weights"],
-        k=1,
-    )[0]
-
-    # C1: Department distribution with weights
-    language = config.language
-    dept_weights = DEPARTMENT_WEIGHTS.get(language, {})
-    org_lv2_options = lang_data["organizations"]["org_lv2"]
-    if dept_weights:
-        dept_weight_list = [dept_weights.get(d, 10) for d in org_lv2_options]
-        employee["org_lv2"] = random.choices(
-            org_lv2_options, weights=dept_weight_list, k=1
-        )[0]
-    else:
-        employee["org_lv2"] = random.choice(org_lv2_options)
-
-    employee["org_lv1"] = random.choice(lang_data["organizations"]["org_lv1"])
-    dept_key = get_department_key(employee["org_lv2"])
-
-    org_lv3_options = lang_data["organizations"]["org_lv3"].get(dept_key, [])
-    if not org_lv3_options:
-        dept_key = "Sales"
-        org_lv3_options = lang_data["organizations"]["org_lv3"].get(dept_key, ["Default Department"])
-
-    employee["org_lv3"] = random.choice(org_lv3_options)
-    employee["org_lv4"] = random.choice(lang_data["organizations"]["org_lv4"])
-
-    # A1: Age-adjusted position weights
-    age_adjusted_weights = get_age_adjusted_position_weights(age, lang_data)
-    employee["position"] = random.choices(
-        lang_data["positions"]["choices"],
-        weights=age_adjusted_weights,
-        k=1,
-    )[0]
-
-    employee["emp_type"] = random.choices(
-        lang_data["emp_types"]["choices"],
-        weights=lang_data["emp_types"]["weights"],
-        k=1,
-    )[0]
-
-    # Employment-type specific logic
-    emp_type_choices = lang_data["emp_types"]["choices"]
-    is_contract = employee["emp_type"] == emp_type_choices[1]
-    is_temporary = employee["emp_type"] == emp_type_choices[2]
-
-    # Determine job_grade early (needed for salary calculation)
-    if is_temporary:
-        job_grade = None
-    else:
-        job_grade = position_to_grade.get(employee["position"], "Lv1")
-
-    # C3: Age factor for salary calculation (older = higher within band)
-    age_min, age_max = config.age_range
-    if age_max > age_min:
-        age_factor = min(max((age - age_min) / (age_max - age_min), 0.0), 1.0)
-    else:
-        age_factor = 0.5
-
-    if is_contract:
-        employee["position"] = lang_data["positions"]["choices"][0]  # Staff level
-        job_grade = "Lv1"  # Contract employees are always Lv1
-        base_salary = calculate_salary(config.salary_range, job_grade, age_factor)
-        contract_salary = round(base_salary * 0.8, -3)
-        employee["salary"] = max(contract_salary, config.salary_range[0])
-    elif is_temporary:
-        employee["position"] = lang_data["positions"]["choices"][0]  # Staff level
-        employee["salary"] = None
-    else:
-        employee["salary"] = calculate_salary(config.salary_range, job_grade, age_factor)
-
-    # Adjust organisation based on final position (after any contract/temp override)
-    employee = adjust_organization_by_position(
-        employee, lang_data["positions"], employee["position"]
-    )
-
-    # Engagement and performance (initial; C4 forced distribution applied later in generator)
-    if is_temporary:
-        employee["engagement_score"] = None
-        employee["performance"] = None
-    else:
-        engagement_score = np.random.normal(70, 15)
-        engagement_score = max(0, min(100, round(engagement_score)))
-        employee["engagement_score"] = engagement_score
-        # Temporary performance; will be overwritten by assign_forced_performance
-        employee["performance"] = get_performance_level(engagement_score)
-
-    # Address
-    if is_temporary:
-        employee["address"] = None
-    else:
-        employee["address"] = random.choice(
-            lang_data["cities"]["major"] if random.random() < 0.8 else lang_data["cities"]["other"]
-        )
-
-    # Job category
-    if is_temporary:
+    adjust_organization_by_position(employee, lang_data["positions"], employee["position"])
+    if employee["emp_type"] == lang_data["emp_types"]["choices"][2]:
         employee["job_category"] = None
-    elif employee["position"] in lang_data["positions"]["hierarchy"].get("executive", []):
-        employee["job_category"] = "Management"
+    elif employee["org_lv2"] is None:
+        employee["job_category"] = "経営" if japanese else "Management"
     else:
-        employee["job_category"] = random.choice(
-            lang_data["job_categories"].get(dept_key, ["Default"])
-        )
+        employee["job_category"] = rng.choice(lang_data["job_categories"][key])
 
-    # Job grade (already computed above for salary calculation)
-    employee["job_grade"] = job_grade
 
-    # A2 + C2 + C5: Hire date with tenure-position correlation and seasonality
-    position_index = lang_data["positions"]["choices"].index(employee["position"])
+def round_salary(amount, currency):
+    return int(round(amount, -3 if currency == "JPY" else 0))
 
-    # C5: Japanese new graduates (young employees, age < 26)
-    is_japanese = language == "Japanese"
-    is_new_grad_candidate = is_japanese and age < 26 and not is_contract and not is_temporary
 
-    if is_new_grad_candidate and random.random() < 0.70:
-        # 70% of young Japanese employees are new grads
-        hire_date = _generate_new_grad_hire_date(current_date)
+def calculate_salary(base_range, job_grade, age_factor=0.5, *, currency="JPY", rng=random):
+    """Draw within the grade band, blending seniority with individual variation."""
+    low, high = base_range
+    band_low, band_high = JOB_GRADE_SALARY_BANDS[job_grade]
+    rate = band_low + (band_high - band_low) * (age_factor * 0.6 + rng.random() * 0.4)
+    return min(high, max(low, round_salary(low + (high - low) * rate, currency)))
+
+
+def adjust_salary_by_performance(current_salary, performance, growth=0.05, currency="JPY"):
+    """Use the requested growth rate for B and the existing relative grade offsets."""
+    multiplier = 1 + growth + (SALARY_ADJUSTMENT_RATES[performance] - SALARY_ADJUSTMENT_RATES["B"])
+    return round_salary(current_salary * multiplier, currency)
+
+
+def _age_on(birth, as_of):
+    return as_of.year - birth.year - ((as_of.month, as_of.day) < (birth.month, birth.day))
+
+
+def _prior_hire_date(as_of, birth, position_index, contract_years, graduate, language, rng):
+    """Draw a first-of-month date before the opening roster and after age 18."""
+    max_months = (as_of.year - birth.year - 18) * 12 + as_of.month - birth.month
+    max_months -= int(birth.day > 1)
+    if max_months < 1:
+        raise ValueError("No eligible hire month before the opening roster")
+
+    # Opening contracts must be valid through at least the current month.
+    if contract_years:
+        lower, upper = 1, contract_years * 12 - 1
+    elif graduate:
+        lower, upper = 1, 48
     else:
-        hire_date = _generate_hire_date(config, lang_data, current_date, position_index)
-
-    employee["hire_date"] = hire_date.strftime("%Y-%m-%d")
-    employee["resign_date"] = "2999-12-31"
-
-    # A5: Contract end date
-    if is_contract:
-        contract_years = random.randint(1, 3)
-        contract_end = hire_date + relativedelta(years=contract_years)
-        employee["contract_end_date"] = contract_end.strftime("%Y-%m-%d")
+        lower = max(1, position_index * 24)
+        upper = 120 + position_index * 24
+    upper = min(max_months, upper)
+    lower = min(lower, upper)
+    block = rng.randrange((upper - lower) // 12 + 1)
+    first = lower + block * 12
+    offsets = range(first, min(first + 11, upper) + 1)
+    weights = HIRE_MONTH_WEIGHTS[language]
+    months = [(as_of.month - offset - 1) % 12 + 1 for offset in offsets]
+    if graduate and language == "Japanese" and 4 in months:
+        offset = offsets[months.index(4)]
     else:
-        employee["contract_end_date"] = None
+        offset = rng.choices(offsets, weights=[weights[m] for m in months])[0]
+    return as_of - relativedelta(months=offset)
 
-    # A7: Marriage rate by age
-    married_rate = 0.5  # default
-    for (age_min_bracket, age_max_bracket), rate in MARRIAGE_RATE_BY_AGE.items():
-        if age_min_bracket <= age <= age_max_bracket:
-            married_rate = rate
-            break
-    employee["is_married"] = random.random() < married_rate
 
-    # A6: Resignation reason (None for active employees)
-    employee["resignation_reason"] = None
+def create_employee(config, lang_data, fake, employee_id, *, as_of=None, new_hire=False, rng=random):
+    """Create an opening-roster employee or a new starter at the given month."""
+    as_of = as_of or date.today().replace(day=1)
+    language = config.language
+    low, high = config.age_range
+    graduate = new_hire and rng.random() < config.graduate_share
+    # Full-year windows work even for a single selected age. Leave at least one
+    # prior month as an adult for opening-roster employees aged exactly 18.
+    upper_age = max(low, min(25, high)) if graduate else high
+    oldest = as_of - relativedelta(years=upper_age + 1)
+    youngest = as_of - relativedelta(years=low)
+    if not new_hire and low == 18:
+        youngest -= relativedelta(months=1)
+    birth = oldest + timedelta(days=rng.randint(1, (youngest - oldest).days))
+    age = _age_on(birth, as_of)
 
+    types = lang_data["emp_types"]
+    permanent, contract, temporary = types["choices"]
+    emp_type = permanent if graduate else rng.choices(types["choices"], weights=types["weights"])[0]
+    if not new_hire and age < 26 and emp_type == permanent:
+        graduate = rng.random() < (0.70 if language == "Japanese" else 0.35)
+
+    positions = lang_data["positions"]["choices"]
+    position = positions[0]
+    if emp_type == permanent and not graduate:
+        position = rng.choices(positions, weights=get_age_adjusted_position_weights(age, lang_data))[0]
+    position_index = positions.index(position)
+    contract_years = rng.randint(1, 3) if emp_type == contract else 0
+    hire = as_of if new_hire else _prior_hire_date(
+        as_of, birth, position_index, contract_years, graduate, language, rng
+    )
+    contract_end = None
+    if emp_type == contract:
+        contract_end = (hire + relativedelta(years=contract_years, days=-1)).isoformat()
+
+    female = config.female_share
+    other = min(0.02, 1 - female)
+    gender = rng.choices(lang_data["genders"]["choices"], weights=[1 - female - other, female, other])[0]
+    marriage_rate = next(
+        rate for (start, end), rate in MARRIAGE_RATE_BY_AGE.items() if start <= age <= end
+    )
+    labels = ("新卒", "中途") if language == "Japanese" else ("New graduate", "Experienced")
+    employee = {
+        "emp_id": f"EMP{employee_id:06d}",
+        "name": fake.name(),
+        "birth_date": birth.isoformat(),
+        "gender": gender,
+        "org_lv1": rng.choice(lang_data["organizations"]["org_lv1"]),
+        "emp_type": emp_type,
+        "position": position,
+        "hire_date": hire.isoformat(),
+        "hire_type": labels[0 if graduate else 1],
+        "resign_date": "2999-12-31",
+        "resignation_reason": None,
+        "contract_end_date": contract_end,
+        "is_married": rng.random() < marriage_rate,
+        "currency": config.currency,
+        "salary": None,
+        "job_grade": None,
+        "engagement_score": None,
+        "performance": None,
+        "reviewed": False,
+        "address": None,
+    }
+    departments = DEPARTMENT_WEIGHTS[language]
+    department = rng.choices(list(departments), weights=list(departments.values()))[0]
+    assign_department(employee, department, config, lang_data, rng)
+
+    if emp_type != temporary:
+        grade = f"Lv{position_index + 1}"
+        age_factor = (age - low) / (high - low) if high > low else 0.5
+        salary = calculate_salary(config.salary_range, grade, age_factor, currency=config.currency, rng=rng)
+        if emp_type == contract:
+            # Discount only the portion above the floor, avoiding a single
+            # identical minimum salary for all fixed-term employees.
+            floor = config.salary_range[0]
+            salary = max(floor, round_salary(floor + (salary - floor) * 0.8, config.currency))
+        employee["salary"] = min(salary, config.salary_range[1])
+        employee["job_grade"] = grade
+        mean = 70
+        if (config.scenario in ("engagement", "attrition")
+                and employee["org_lv2"] is not None and get_department_key(department) == "Engineering"):
+            mean = 50
+        score = max(0, min(100, round(rng.gauss(mean, 15))))
+        employee["engagement_score"] = score
+        employee["performance"] = get_performance_level(score)
+        employee["address"] = rng.choice(lang_data["cities"]["major" if rng.random() < 0.8 else "other"])
     return employee
 
 
-def validate_employee(employee, age_range, salary_range, lang_data):
-    """Validate employee data consistency. Returns (is_valid, message)."""
-    # Date consistency
-    hire_date = datetime.strptime(employee["hire_date"], "%Y-%m-%d")
-    birth_date = datetime.strptime(employee["birth_date"], "%Y-%m-%d")
-    current_date = datetime.now()
-
-    if hire_date > current_date:
+def validate_employee(employee, age_range, salary_range, lang_data, *, as_of=None):
+    """Validate dates against the cohort month, never against today's age for historical data."""
+    as_of = as_of or date.today().replace(day=1)
+    hire_date = date.fromisoformat(employee["hire_date"])
+    birth = date.fromisoformat(employee["birth_date"])
+    if hire_date > as_of:
         return False, "Hire date is in the future"
-
-    resign_date_str = employee["resign_date"]
-    if resign_date_str != "2999-12-31":
-        resign_date = datetime.strptime(resign_date_str, "%Y-%m-%d")
-        if resign_date < hire_date:
-            return False, "Resign date before hire date"
-
-    # Age check
-    age = (current_date - birth_date).days / 365.25
-    if not (age_range[0] <= age <= age_range[1] + 1):
-        return False, f"Age out of range: {age:.1f}"
-
-    # Salary check
-    if employee["salary"] is not None:
-        if not (salary_range[0] <= employee["salary"] <= salary_range[1]):
-            return False, f"Salary out of range: {employee['salary']}"
-
-    # Engagement score check
-    if employee["engagement_score"] is not None:
-        if not (0 <= employee["engagement_score"] <= 100):
-            return False, f"Engagement score out of range: {employee['engagement_score']}"
-
-    # Org hierarchy consistency
-    position = employee["position"]
-    positions = lang_data["positions"]
-    if position in positions["hierarchy"]["executive"]:
-        if any([employee["org_lv2"], employee["org_lv3"], employee["org_lv4"]]):
-            return False, "Executive should not have lower org levels"
-    elif position in positions["hierarchy"]["director"]:
-        if any([employee["org_lv3"], employee["org_lv4"]]):
-            return False, "Director should not have org_lv3/lv4"
-    elif position in positions["hierarchy"]["manager"]:
-        if employee["org_lv4"]:
-            return False, "Manager should not have org_lv4"
-
+    if _age_on(birth, hire_date) < 18:
+        return False, "Under age 18 on hire date"
+    if employee["resign_date"] < employee["hire_date"]:
+        return False, "Resign date before hire date"
+    if employee.get("contract_end_date") and employee["contract_end_date"] < as_of.isoformat():
+        return False, "Expired contract"
+    age = _age_on(birth, as_of)
+    if not age_range[0] <= age <= age_range[1]:
+        return False, f"Age out of range: {age}"
+    salary = employee["salary"]
+    if salary is not None and not salary_range[0] <= salary <= salary_range[1]:
+        return False, f"Salary out of range: {salary}"
+    score = employee["engagement_score"]
+    if score is not None and not 0 <= score <= 100:
+        return False, f"Engagement score out of range: {score}"
+    path = employee.copy()
+    adjust_organization_by_position(path, lang_data["positions"], employee["position"])
+    if path != employee:
+        return False, "Invalid hierarchy"
     return True, "OK"

@@ -1,0 +1,59 @@
+/* Use Streamlit's light theme controls; the layout also stacks on phones. */
+:root { --ink: #14243b; --sub: #53657a; --line: #dce4ee; --blue: #0966db; }
+.stApp {background:#f7f9fc; color:var(--ink);}
+[data-testid="stHeader"] {background:transparent; pointer-events:none}
+[data-testid="stToolbar"] {pointer-events:auto}
+[data-testid="stMainBlockContainer"],.main .block-container {
+  max-width:1420px; padding:3.4rem 3.2rem 4rem;
+}
+.stApp, p, label, button, input, select, h1, h2, h3 {
+  font-family:-apple-system,BlinkMacSystemFont,"Inter","Hiragino Sans","Yu Gothic",sans-serif;
+}
+#MainMenu,footer,[data-testid="stDecoration"] {display:none}
+[data-testid="stVerticalBlockBorderWrapper"][style*="border: 1px"],
+[data-testid="stVerticalBlock"][style*="border: 1px"] {
+  border-color:var(--line)!important; border-radius:18px!important; background:white;
+  padding:1.35rem!important; box-shadow:0 3px 9px rgba(15,42,83,.035)
+}
+[data-testid="stExpander"] details {border-color:var(--line); border-radius:12px}
+.stButton button,.stDownloadButton button {min-height:2.65rem; border-radius:10px; font-weight:600}
+.stButton button[kind="primary"] {min-height:3rem}
+.stDownloadButton button {border:1px solid #c4d4e7; background:#fff; color:var(--blue)}
+.stDownloadButton button:hover {background:#edf5ff; border-color:var(--blue)}
+.brand {display:flex; align-items:center; gap:12px; font-weight:700; font-size:1.38rem; letter-spacing:-.04em;}
+.mark {display:inline-flex; gap:3px; align-items:end; height:26px}
+.mark i {width:6px; height:14px; background:var(--blue); border-radius:2px}
+.mark i:nth-child(2){height:20px} .mark i:last-child{height:26px}
+.intro {margin:.45rem 0 .8rem; color:var(--sub); font-size:.94rem; line-height:1.6}
+.report {display:flex; align-items:center; gap:.7rem; flex-wrap:wrap; margin:0 0 .38rem;
+         font-size:1.28rem; font-weight:650; letter-spacing:-.02em}
+.pill {font-size:.78rem; padding:.25rem .7rem; border-radius:20px;background:#eaf3ff;color:#075cc5}
+.meta {font-size:.85rem; color:var(--sub); line-height:1.6}
+.strip {display:grid; grid-template-columns:repeat(4,1fr); border-block:1px solid var(--line);
+        margin-top:.15rem; padding:1.2rem 0;}
+.kpi {display:flex; flex-direction:column; gap:.25rem; position:relative; font-variant-numeric:tabular-nums}
+.kpi b {font-size:clamp(1.3rem,2.2vw,2.15rem); letter-spacing:-.045em; font-weight:650; line-height:1.2}
+.kpi span {color:var(--sub); font-size:.86rem}
+.kpi em {font-size:.55em;font-style:normal; margin-left:4px}
+.kpi:first-child,.kpi:nth-child(2),.kpi:nth-child(3) {padding-right:8px}
+.kpi:nth-child(2) b {color:#007c6b}
+.kpi:last-child b {color:var(--blue)}
+.kpi:not(:last-child)::after {content:attr(data-op); position:absolute; bottom:.3rem;right:20%;
+    color:#8196af; font-size:1.25rem}
+.question {padding:1rem 1.2rem; background:#eef8f5; font-size:.94rem; line-height:1.7; border-radius:12px}
+.question strong {display:inline-block; margin-right:.7rem; color:#086c5b}
+[data-testid="stTabs"] [role="tablist"] {gap:1.3rem}
+[data-testid="stTabs"] [role="tab"] {padding:.2rem .05rem .65rem}
+[data-testid="stTabs"] [role="tab"] p {font-size:.9rem; font-weight:500}
+@media (max-width:1000px) {
+ [data-testid="stMainBlockContainer"],.main .block-container {padding:3rem 1.2rem}
+ .kpi:not(:last-child)::after {display:none}
+}
+@media (max-width:700px) {
+ [data-testid="stMainBlockContainer"],.main .block-container {padding:3rem .8rem 2rem}
+ [data-testid="stVerticalBlockBorderWrapper"][style*="border: 1px"],
+ [data-testid="stVerticalBlock"][style*="border: 1px"] {padding:1rem!important}
+ .strip {grid-template-columns:repeat(2,1fr);row-gap:1rem}
+ .brand {font-size:1.18rem}
+ .report {font-size:1.1rem}
+}

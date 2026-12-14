@@ -1,7 +1,7 @@
 """Constants and configuration data for HR Data Generator."""
 
-MIN_EMPLOYEES = 100
-MAX_EMPLOYEES = 500
+MIN_EMPLOYEES = 50
+MAX_EMPLOYEES = 10_000
 DEFAULT_EMPLOYEES = 300
 
 PERFORMANCE_THRESHOLDS = {
@@ -235,7 +235,6 @@ TRANSLATIONS = {
         "col_description": "Description",
         "months_unit": "months",
         "month_unit": "month",
-        "month_unit": "month",
         "years_unit": "yrs",
         "failed": "Generation failed",
         "no_data": "No data was generated. Adjust the parameters and try again.",
@@ -244,7 +243,7 @@ TRANSLATIONS = {
             "Name": "Full name of the employee",
             "Birth date": "Employee's birth date",
             "Gender": "Employee's gender identity",
-            "Organisation": "Four-level organisational hierarchy",
+            "Organisation": "Organisation with 2 to 6 levels",
             "Emp Type": "Type of employment (full-time, contract, outsourced)",
             "Position": "Job title/role",
             "Salary": "Annual salary *Update every 12 months based on performance",
@@ -262,7 +261,7 @@ TRANSLATIONS = {
     "Japanese": {
         "title": "人事データ生成ツール",
         "description": (
-            "このアプリケーションは、1~24ヶ月分の現実的な従業員情報を生成します。\n"
+            "このアプリケーションは、1〜60カ月分の架空の従業員情報を生成します。\n"
             "さまざまなパラメータをカスタマイズして、生成したデータセットを複数の形式でダウンロードできます。"
         ),
         "config": "設定",
@@ -271,7 +270,7 @@ TRANSLATIONS = {
         "num_months": "生成月数",
         "additional_params": "追加パラメータ",
         "age_range": "年齢範囲",
-        "salary_range": "給与範囲（円）",
+        "salary_range": "年収範囲",
         "include_concurrent": "兼務レコードを含める",
         "concurrent_tooltip": "一部の従業員が複数の部門に所属するレコードを生成します",
         "generate_button": "データを生成",
@@ -313,10 +312,10 @@ TRANSLATIONS = {
             "Name": "従業員氏名",
             "Birth date": "生年月日",
             "Gender": "性別",
-            "Organisation": "4階層の組織階層",
+            "Organisation": "2〜6階層の組織",
             "Emp Type": "雇用形態（正社員、契約社員、派遣社員）",
             "Position": "役職",
-            "Salary": "年間給与（円） *評価をもとに12ヶ月ごとに更新",
+            "Salary": "年間給与（指定通貨） *評価をもとに12ヶ月ごとに更新",
             "Hire Date": "入社日",
             "Resign Date": "退職日（該当する場合）",
             "Engagement Score": "従業員エンゲージメントスコア",

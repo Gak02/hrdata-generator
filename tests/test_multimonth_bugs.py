@@ -120,20 +120,19 @@ class TestMultiMonthDataConsistency:
         with_reason = active[active["resignation_reason"].notna()]
         assert len(with_reason) == 0, f"{len(with_reason)} active employees have resignation_reason"
 
-    def test_contract_end_date_consistent_across_months(self):
-        """contract_end_date should not change across months for the same employee."""
+    def test_contract_end_date_changes_only_after_expiry(self):
+        """Renewals take effect only after expiry. No active row has a stale end date."""
         config = GeneratorConfig(
             language="English", employee_count=200, num_months=12,
             age_range=(25, 55), salary_range=(4000000, 10000000), random_seed=42,
         )
         df = generate_dataset(config)
         contracts = df[df["emp_type"] == "Contract"]
-        for emp_id in contracts["emp_id"].unique():
-            emp_rows = contracts[contracts["emp_id"] == emp_id]
-            end_dates = emp_rows["contract_end_date"].unique()
-            assert len(end_dates) == 1, (
-                f"{emp_id} has inconsistent contract_end_date: {end_dates}"
-            )
+        assert not contracts.empty
+        assert (contracts.contract_end_date >= contracts.base_date).all()
+        previous = contracts.groupby("emp_id").contract_end_date.shift()
+        changed = previous.notna() & previous.ne(contracts.contract_end_date)
+        assert (contracts.loc[changed, "base_date"] > previous[changed]).all()
 
     def test_first_month_has_exact_employee_count(self):
         """First month should always have exactly the requested employee count."""
