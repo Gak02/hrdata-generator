@@ -1,0 +1,9 @@
+# Install alongside the root requirements for a local Streamlit environment,
+# or use these dependencies alone to build the website.
+Faker==40.83.0
+openpyxl==3.1.5
+et-xmlfile==2.0.0
+pandas==2.3.3
+numpy==2.4.6
+python-dateutil==2.9.0.post0
+Jinja2==3.1.6

@@ -1,0 +1,205 @@
+<!doctype html>
+{% set title = t("人事ダミーデータ生成ツール｜Excel・CSVを無料で作成", "Free HR Sample Data Generator for Excel, CSV and SQL") %}
+{% set description = t("架空の社員名簿と月次の人事データを無料で生成。離職率、給与、人事評価など8つのテーマで、Excel・Power BI・Tableau・SQLの分析を練習できます。登録不要です。", "Generate fictional employee records and monthly HR data for free. Download Excel, CSV, JSON or eight related tables for SQL, Power BI and Tableau practice. No sign-up.") %}
+{% macro icon(key) -%}
+  <svg class="icon" aria-hidden="true"><use href="#i-{{ key }}"/></svg>
+{%- endmacro %}
+{% macro number(key, label, low, high, unit="") -%}
+  <label>{{ label }}<span class="input"><input type="number" id="{{ key }}" min="{{ low }}" max="{{ high }}" required step="1">{{ unit }}</span></label>
+{%- endmacro %}
+{% macro file(kind, name) -%}
+  <a class="button" data-kind="{{ kind }}" href="{{ files[kind] }}" download>{{ icon("download") }}<span>{{ name }}</span></a>
+{%- endmacro %}
+<html lang="{{ lang }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | HR Data Generator</title>
+  <meta name="description" content="{{ description }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="HR Data Generator">
+  {% if base %}
+  <link rel="canonical" href="{{ url }}">
+  <link rel="alternate" hreflang="ja" href="{{ base }}">
+  <link rel="alternate" hreflang="en" href="{{ base }}en/">
+  <link rel="alternate" hreflang="x-default" href="{{ base }}">
+  <meta property="og:url" content="{{ url }}">
+  <meta property="og:image" content="{{ base }}share-{{ lang }}.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ title }}">
+  <meta name="twitter:card" content="summary_large_image">
+  {% endif %}
+  <link rel="icon" href="{{ root }}logo.svg">
+  <link rel="stylesheet" href="{{ root }}style.css">
+  <script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"WebApplication","name":"HR Data Generator","description":description,"applicationCategory":"EducationalApplication","operatingSystem":"Any","inLanguage":lang,"isAccessibleForFree":true}|tojson }}</script>
+  <script type="module" src="{{ root }}app.js"></script>
+</head>
+<body>
+<svg id="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v14q5-2 10 1 5-3 10-1V5q-6-2-10 1v14"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.5" ry="9.5"/><path d="M3 12h18"/></symbol>
+  <symbol id="i-controls" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M3 4v6h6M3 10a9 9 0 1 1 1 7"/></symbol>
+  <symbol id="i-generate" viewBox="0 0 24 24"><path d="M10 4c.8 6 2.2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9Z M19 2v6m-3-3h6"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+  <symbol id="i-trend" viewBox="0 0 24 24"><path d="M3 3v17h18M6 14l5-6 4 3 6-6"/></symbol>
+  <symbol id="i-table" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M10 9v11"/></symbol>
+  <symbol id="i-pie" viewBox="0 0 24 24"><path d="M10 3a9 9 0 1 0 11 11H10ZM14 2v8h8a9 9 0 0 0-8-8Z"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 18V6q0-2 2-2h5l3 3h6q2 0 2 2v9q0 2-2 2H5q-2 0-2-2ZM3 11h18"/></symbol>
+  <symbol id="i-people" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2m0-16a3.6 3.6 0 0 1 0 7m2 3q4 1 4 5v1"/></symbol>
+  <symbol id="i-in" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2m3-14v7m-3.5-3.5h7"/></symbol>
+  <symbol id="i-out" viewBox="0 0 24 24"><circle cx="9" cy="7" r="3.5"/><path d="M2 20v-2a7 5 0 0 1 14 0v2m-.5-10.5h7"/></symbol>
+</svg>
+<header><div class="wrap top">
+  <a class="brand" href="./"><img src="{{ root }}logo.svg" width="34" height="34" alt="">HR Data Generator</a>
+  <nav><a href="#guide">{{ icon("book") }}{{ t("使い方", "Guide") }}</a>
+    <a id="language" href="{{ t('./en/', '../') }}" hreflang="{{ t('en','ja') }}">{{ icon("globe") }}{{ t("English", "日本語") }}</a>
+  </nav>
+</div></header>
+<main class="wrap">
+  <div class="hero">
+    <div>
+      <h1>{{ t("人事ダミーデータ生成ツール", "Generate practice HR data") }}</h1>
+      <p>{{ t("架空の社員データで、ExcelやSQLの人事分析を練習できます。登録不要・無料。", "Practise HR analytics in Excel or SQL with fictional employee records. Free, no sign-up.") }}</p>
+    </div>
+    <img src="{{ root }}team.svg" alt="" width="340" height="111">
+  </div>
+  <div class="workspace">
+    <aside class="panel">
+      <div class="heading">
+        <h2>{{ icon("controls") }}{{ t("生成条件","Settings") }}</h2>
+        <button type="button" class="link" id="reset">{{ icon("reset") }}{{ t("リセット","Reset") }}</button>
+        <button type="button" class="link" id="toggle" aria-expanded="false" aria-controls="settings">{{ t("変更する","Edit") }}</button>
+      </div>
+      <form id="settings" autocomplete="off">
+        <label>{{ t("分析テーマ","Scenario") }}
+          <select id="scenario">{% for code, preset in data.presets.items() %}<option value="{{ code }}">{{ preset.title }}</option>{% endfor %}</select>
+        </label>
+        <p id="description" class="hint"></p>
+        <div class="pair">
+          {{ number("employee_count",t("期首人数","Opening staff"),50,10000,t("人","")) }}
+          {{ number("num_months",t("期間","Months"),1,60,t("カ月","")) }}
+        </div>
+        <label>{{ t("開始年月","Start month") }}<input type="month" id="start_month" min="1990-01" max="2100-12" placeholder="YYYY-MM" pattern="[0-9]{4}-(0[1-9]|1[0-2])" required></label>
+        <label>{{ t("採用パターン","Hiring pattern") }}<select id="hiring_pattern">{% for k,v in data.patterns.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <label>{{ t("データ品質","Data quality") }}<select id="mode">{% for k,v in data.quality.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+        <div id="training" hidden>{{ number("rate",t("エラーを加える行の割合","Rows to modify"),1,25,"%") }}</div>
+        <details id="advanced">
+          <summary>{{ t("詳細設定","Advanced settings") }}</summary>
+          <div class="pair">
+            {{ number("annual_hires",t("年間採用数","Annual hires"),0,10000,t("人","")) }}
+            {{ number("resignation_rate",t("年間離職率","Annual exits"),0,60,"%") }}
+            {{ number("female_share",t("女性比率","Female share"),0,98,"%") }}
+            {{ number("graduate_share",t("新卒採用比率","Graduates"),0,100,"%") }}
+            {{ number("min_age",t("年齢下限","Min age"),18,65) }}
+            {{ number("max_age",t("年齢上限","Max age"),18,65) }}
+            {{ number("promotion_rate",t("年間昇格確率","Promotion"),0,100,"%") }}
+            {{ number("salary_growth",t("評価B昇給率","Raise (B)"),0,20,"%") }}
+          </div>
+          <label>{{ t("年収の通貨","Salary currency") }}<select id="currency">{% for k in data.salaries %}<option>{{ k }}</option>{% endfor %}</select></label>
+          <div class="pair">
+            {{ number("min_pay", t("年収下限","Min salary"),1,100000000) }}
+            {{ number("max_pay", t("年収上限","Max salary"),1,100000000) }}
+            {{ number("org_depth", t("組織階層数","Org levels"),2,6) }}
+            {{ number("random_seed", t("乱数シード","Random seed"),0,4294967295) }}
+          </div>
+          <label class="check"><input type="checkbox" id="include_concurrent_positions">{{ t("兼務を含める","Include concurrent positions") }}</label>
+        </details>
+        <button class="button primary" type="submit" id="generate">{{ icon("generate") }}{{ t("データを生成","Generate data") }}</button>
+        <p class="hint" id="limit"></p>
+      </form>
+    </aside>
+    <section id="report" class="panel">
+      <div class="heading">
+        <div>
+          <h2><span id="title">{{ data.presets.workforce.title }}</span><small id="badge">{{ t("サンプル","Sample") }}</small></h2>
+          <p id="meta"></p>
+        </div>
+        <div class="files">{{ file("csv","CSV") }}{{ file("xlsx","Excel") }}</div>
+      </div>
+      <noscript>{{ t("条件の変更にはJavaScriptを有効にしてください。サンプルは上のボタンから保存できます。","Enable JavaScript to customise data, or download the sample above.") }}</noscript>
+      <p hidden id="notice"></p>
+      <div class="stats">
+        {% for key, symbol, label in [('opening','people',t('期首人数','Opening')),('hires','in',t('入社','Hires')),('exits','out',t('退職','Exits')),('closing','people',t('期末人数','Closing'))] %}
+        <div class="{{ key }}"><span>{{ icon(symbol) }}{{ label }}</span><b id="{{ key }}"></b>{{ t("人","") }}</div>
+        {% endfor %}
+      </div>
+      <div class="tabs" role="tablist" aria-label="{{ t('データの表示','Results view') }}">
+        {% for key, symbol, label in [('trend','trend',t('月別推移','Trends')),('preview','table',t('データ表','Preview')),('breakdown','pie',t('構成','Breakdown')),('exercises','book',t('練習問題','Exercises')),('files','folder',t('出力','Files'))] %}
+        <button role="tab" type="button" id="tab-{{ key }}" aria-controls="{{ key }}">{{ icon(symbol) }}{{ label }}</button>
+        {% endfor %}
+      </div>
+      <div id="trend" role="tabpanel" aria-labelledby="tab-trend">
+        <select id="measure" aria-label="{{ t('表示指標','Measure') }}">
+          {% for k,v in [('closing',t('月末在籍人数','Closing headcount')),('hires',t('入社人数','Hires')),('exits',t('退職人数','Exits')),('salary',t('平均年収','Mean salary')),('engagement',t('平均エンゲージメント','Mean engagement')),('female_share',t('女性比率','Female share')),('promotions',t('昇格人数','Promotions')),('transfers',t('部門異動人数','Department transfers'))] %}
+          <option value="{{ k }}">{{ v }}</option>
+          {% endfor %}
+        </select>
+        <div id="graph"></div>
+        <p class="hint">{{ t("月末在籍人数は主所属のみを集計し、当月の退職者を除きます。","Closing headcount counts primary positions and excludes that month’s leavers.") }}</p>
+      </div>
+      <div id="preview" hidden role="tabpanel" aria-labelledby="tab-preview"><p id="size"></p><div id="grid" class="scroll" tabindex="0"></div></div>
+      <div id="breakdown" hidden role="tabpanel" aria-labelledby="tab-breakdown"><select id="month" aria-label="{{ t('集計月','Month') }}"></select><div id="composition"></div></div>
+      <div id="exercises" hidden role="tabpanel" aria-labelledby="tab-exercises">
+        <div id="challenge" hidden>
+          <h3>{{ t("クレンジング演習","Data cleaning") }}</h3>
+          <p id="issues"></p>
+          <div class="files">
+            <button class="button" data-kind="audit">{{ icon("download") }}{{ t("変更箇所 CSV","Answer key CSV") }}</button>
+            <button class="button" data-kind="clean">{{ icon("download") }}{{ t("元データ CSV","Original CSV") }}</button>
+          </div>
+        </div>
+        <p class="hint">{{ t("解答には誤りを加える前のデータを使います。月初の名簿には当月の退職者を含みます。","Answers use clean data. Each monthly roster includes people leaving that month.") }}</p>
+        <div id="problems"></div>
+      </div>
+      <div id="files" hidden role="tabpanel" aria-labelledby="tab-files">
+        <h3>{{ t("SQLの結合練習用データ","Practise SQL joins") }}</h3>
+        <p>{{ t("ZIPには社員・月次配属・組織・報酬・評価・エンゲージメント・採用・退職の8つのCSVとデータ辞書、生成条件が入っています。JSONは単一のデータ表です。","Get eight related CSVs, a data dictionary and settings in the ZIP. JSON contains the flat dataset.") }}</p>
+        <div class="files">{{ file("zip", t("8テーブル ZIP","8-table ZIP")) }}{{ file("json","JSON") }}</div>
+        <details><summary>{{ t("今回の生成条件","Saved settings") }}</summary><pre id="config"></pre></details>
+        <a href="{{ repo }}/blob/main/{{ t('JP_README','README') }}.md" target="_blank" rel="noopener">{{ t("データ項目と結合キーの説明","Fields and join keys") }} ↗</a>
+      </div>
+    </section>
+  </div>
+  <div id="status" role="status" aria-live="polite" hidden></div>
+  <section id="guide">
+    <h2>{{ icon("book") }}{{ t("使い方とよくある質問","How to use the generator") }}</h2>
+    <details>
+      <summary>{{ t("Excelで人事データの分析を始めるには？","How do I start in Excel?") }}</summary>
+      <p>{{ t("まず「Excel」から期首300人・12カ月分のサンプルを保存します。ピボットテーブルで行に base_date、値に emp_id の個数を設定すると、月初の名簿人数がわかります。「練習問題」で解答を確認できます。","Download the 300-person, 12-month sample with the Excel button. In a pivot table, put base_date in Rows and count emp_id in Values. Check your roster count in Exercises.") }}</p>
+    </details>
+    <details>
+      <summary>{{ t("離職・給与・人事評価など、どんなテーマで練習できますか？","What can I analyse with these datasets?") }}</summary>
+      <p>{{ t("生成条件でテーマを選び、人数や期間を調整して「データを生成」を押します。結果が切り替わったら、CSVをTableauやPower BIに読み込めます。","Choose a scenario, adjust the headcount and time period, then generate. Open the resulting CSV in Tableau or Power BI.") }}</p>
+      <dl>{% for item in data.presets.values() %}<dt>{{ item.title }}</dt><dd>{{ item.description }}</dd>{% endfor %}</dl>
+    </details>
+    <details>
+      <summary>{{ t("在籍人数や離職者を正しく数えるには？","How should I count employees and departures?") }}</summary>
+      <p>{{ t("兼務を除くには is_primary_position が True の行に絞ります。退職日は resign_date で、2999-12-31 はその時点で退職記録がないことを表します。前月末の人数に当月の入社を足し、当月の退職を引くと月末人数になります。","Filter to is_primary_position = True. A resign_date of 2999-12-31 means no exit was recorded as of that row. Add hires to the previous closing count and subtract departures.") }}</p>
+    </details>
+    <details>
+      <summary>{{ t("実際の社員データは必要ですか？","Do I need to upload employee records?") }}</summary>
+      <p>{{ t("不要です。すべて架空のデータで、条件を変えたときの計算はお使いのブラウザ内で行います。結果はページを閉じる前に保存してください。架空の集計結果から実際の企業の傾向や因果関係は判断できません。","No. All records are synthetic. Custom generation runs in your browser. Download your results before leaving the page. Simulated patterns do not establish real-world trends or causes.") }}</p>
+    </details>
+    <details>
+      <summary>{{ t("大きなデータを作るには？","How can I generate larger datasets?") }}</summary>
+      <p>{{ t("初回の生成時に約25MBを読み込みます。ブラウザ版は概算15万行までで、端末のメモリによっては生成・保存できない場合があります。人数や月数を減らすか、PC版をお使いください。","Custom generation loads about 25 MB on first use. The browser version allows an estimated 150,000 rows. If your device runs out of memory, reduce staff or months, or run locally.") }}
+        <a href="{{ repo }}/blob/main/{{ t('JP_README','README') }}.md" target="_blank" rel="noopener">{{ t("PC版の使い方","Run locally") }} ↗</a>
+      </p>
+    </details>
+  </section>
+</main>
+<footer class="wrap">
+  <span>HR Data Generator</span>
+  <a href="{{ repo }}" target="_blank" rel="noopener">GitHub</a>
+  <a href="https://x.com/hrdata_gen" target="_blank" rel="noopener">𝕏</a>
+  <a href="mailto:hrdata.generator@gmail.com">{{ t("お問い合わせ","Contact") }}</a>
+  {% if base %}<a href="{{ root }}sitemap.xml">{{ t("サイトマップ", "Sitemap") }}</a>{% endif %}
+  <a href="{{ root }}runtime/NOTICE.txt" target="_blank" rel="noopener">{{ t("ライセンス","Licenses") }}</a>
+</footer>
+<script type="application/json" id="initial">{{ data|tojson }}</script>
+</body>
+</html>

@@ -4,3 +4,8 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .claude/
+dist/
+.ruff_cache/
+.env
+.env.*
+.streamlit/secrets.toml

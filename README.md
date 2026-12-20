@@ -1,5 +1,7 @@
 # HR Data Generator
 
+[Use the browser version](https://gak02.github.io/hrdata-generator/en/) · [Build and deployment](web/README.md)
+
 [日本語](JP_README.md)
 
 Generate a fictional workforce to practise headcount reporting, SQL joins and data cleaning in Excel, Tableau, Power BI or Python. All people, jobs and events are synthetic. No employee records are required.

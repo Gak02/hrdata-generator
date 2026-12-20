@@ -1,5 +1,7 @@
 # 人事データ生成ツール
 
+[ブラウザで使う](https://gak02.github.io/hrdata-generator/) ・ [公開版のビルド手順](web/README.md)
+
 [English](README.md)
 
 架空の会社の人事データを生成し、Excel・Tableau・Power BI・Pythonでの人員分析や、SQLのテーブル結合、データクレンジングを練習できます。氏名や所属、入退社の履歴はすべて架空です。実際の社員情報を用意する必要はありません。
