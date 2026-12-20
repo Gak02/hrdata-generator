@@ -11,7 +11,54 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  register:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      id-token: write
+    steps:
+      - name: Request a short-lived Google credential
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        id: auth
+        with:
+          workload_identity_provider: projects/852546587021/locations/global/workloadIdentityPools/hr-guides/providers/github
+          service_account: guide-reader@hrdata-guides-917541975.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/webmasters
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Add only the verified site to the guide reader's Search Console
+        env:
+          GOOGLE_ACCESS: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          from http.client import HTTPSConnection
+          from urllib.parse import quote
+          site = "https://gak02.github.io/hrdata-generator/"
+          path = "/webmasters/v3/sites/" + quote(site, safe="")
+          def request(method):
+              conn = HTTPSConnection("www.googleapis.com", timeout=20)
+              try:
+                  conn.request(method, path, headers={"Authorization": "Bearer "+os.environ["GOOGLE_ACCESS"]})
+                  res = conn.getresponse()
+                  print(method, res.status)
+                  if res.status not in (200, 204):
+                      raise SystemExit("Site registration failed")
+                  if method == "GET":
+                      entry = json.load(res)
+                      if entry.get("siteUrl") != site or entry.get("permissionLevel") != "siteOwner":
+                          raise SystemExit("Ownership not confirmed")
+                      print("Confirmed the Search Console owner for this URL")
+              finally:
+                  conn.close()
+          request("PUT")
+          request("GET")
+          PY
+
   demand:
+    needs: register
     if: github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-24.04
     timeout-minutes: 8
