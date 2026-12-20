@@ -1,0 +1,37 @@
+{
+  "date": "2026-12-16",
+  "group": "tools",
+  "tool": "SQL",
+  "scenario": "workforce",
+  "format": "csv",
+  "ja": {
+    "title": "SQLのCOUNT DISTINCTで年間の在籍経験者を数える",
+    "description": "月次の社員名簿を使い、延べ人月と1年間に一度でも在籍した実人数をSQLで比較します。架空のCSVと解答付きです。",
+    "intro": "全社員向け研修の対象者を数えたいとき、毎月の名簿を縦に並べると同じ社員が複数回登場します。対象期間に一度でも在籍した人を1人1回に絞ってみましょう。",
+    "steps": [
+      "ダウンロードしたCSVを Roster という名前の表に読み込み、社員IDと主所属フラグは文字列にします。",
+      "is_primary_position が True の行に絞り、COUNT(*) で社員と月の組み合わせを数えます。",
+      "同じ条件で COUNT(DISTINCT emp_id) を計算します。1月から12月まで在籍した社員が、それぞれの集計に何回入るか考えましょう。"
+    ],
+    "question": "1年間の延べ在籍人月と、一度でも在籍した社員の実人数はいくつですか？",
+    "answer": "月ごとの名簿を足すと延べ{months}人月です。社員IDの重複を除くと実人数は{people}人です。通年で在籍した1人は前者に12回、後者に1回入ります。",
+    "pitfall": "実人数には期中の退職者も含みます。年末時点の研修対象者が知りたい場合は、12月の行に絞った上で月末退職者を除きます。",
+    "query": "SELECT COUNT(*) AS months, COUNT(DISTINCT emp_id) AS people\nFROM Roster\nWHERE is_primary_position = 'True';",
+    "expected": { "months": 2190, "people": 208 }
+  },
+  "en": {
+    "title": "Count unique employees across monthly rosters with SQL DISTINCT",
+    "description": "Compare employee-months with the number of people who appeared on at least one monthly roster. Practise COUNT DISTINCT using a fictional employee CSV.",
+    "intro": "You need to know how many people were eligible for training at any point in the year. Combining monthly rosters repeats employees who stayed for several months. Count each person once across the full period.",
+    "steps": [
+      "Import the CSV as Roster with the employee ID and primary flag stored as text.",
+      "Filter is_primary_position to True. Use COUNT(*) to count pairs of employees and months.",
+      "Use COUNT(DISTINCT emp_id) under the same filter. Compare how often an employee who stayed all year enters each count."
+    ],
+    "question": "How many employee-months and distinct employees appear in the year?",
+    "answer": "The roster has {months} employee-months and {people} unique employees. Someone present all year contributes twelve rows to the first count and one to the second.",
+    "pitfall": "This includes staff who left during the year. To find people eligible at year-end, take December records and exclude month-end departures.",
+    "query": "SELECT COUNT(*) AS months, COUNT(DISTINCT emp_id) AS people\nFROM Roster\nWHERE is_primary_position = 'True';",
+    "expected": { "months": 2149, "people": 208 }
+  }
+}

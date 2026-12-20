@@ -69,6 +69,7 @@
   <article class="workbook">
     <div class="opening">
       <span class="tool">{{ a.tool }}</span>
+      {% if lesson.automated %}<time class="hint" datetime="{{ lesson.published }}">{{ lesson.published }}</time>{% endif %}
       <h1>{{ a.title }}</h1>
       <p>{{ a.intro }}</p>
     </div>
@@ -107,6 +108,9 @@
       </details>
       <h2>{{ t("集計でつまずきやすい点", "What to watch for") }}</h2>
       <p>{{ a.pitfall }}</p>
+      {% if lesson.automated %}
+      <p class="hint">{{ t("この実習はAIを使って作成しました。解答の集計値は配布ファイルから自動検算しています。", "This exercise was written with AI. Its aggregate results are checked against the downloadable data.") }}</p>
+      {% endif %}
     </div>
   </article>
   <section class="related">

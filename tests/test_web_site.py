@@ -10,9 +10,11 @@ from zipfile import ZipFile
 from zoneinfo import ZoneInfo
 
 import pytest
+from dateutil.relativedelta import relativedelta
 
 from web import analysis_guides, tool_guides
 from web.build import build_pages
+from web.search_guides import stories
 
 ROOT = "https://example.org/hrdata-generator/"
 JST = ZoneInfo("Asia/Tokyo")
@@ -46,13 +48,16 @@ class Page(HTMLParser):
             self.structured.extend(schema.get("@graph", [schema]))
 
 
-def check_public_pages(directory, base, *, week):
+def check_public_pages(directory, base, *, week, as_of):
     guides = {
         f"guides/{guide.slug}/": guide
         for guide in (*tool_guides.GUIDES, *analysis_guides.GUIDES)
         if guide.week <= week
     }
     assert len(guides) == 10 + week
+    for slug, story in stories().items():
+        if story.published <= as_of:
+            guides[f"guides/{slug}/"] = story.guide
     paths = {"", "guides/", *guides}
     expected = {base + prefix + path for prefix in ("", "en/") for path in paths}
     locations = ElementTree.parse(directory / "sitemap.xml").findall(".//{*}loc")
@@ -108,8 +113,9 @@ def check_public_pages(directory, base, *, week):
 
 
 def test_bilingual_site_and_downloads(tmp_path):
-    build_pages(tmp_path, ROOT, now=datetime(2026, 12, 21, 10, tzinfo=JST))
-    check_public_pages(tmp_path, ROOT, week=0)
+    launch = datetime(2026, 12, 21, 10, tzinfo=JST)
+    build_pages(tmp_path, ROOT, now=launch)
+    check_public_pages(tmp_path, ROOT, week=0, as_of=launch.date())
     assert not (tmp_path / "robots.txt").exists()
     assert not list(tmp_path.glob("google*.html"))
     for lang, subdir, root in [("ja", "", "./"), ("en", "en/", "../")]:
@@ -148,11 +154,13 @@ def test_rejects_invalid_public_url(tmp_path):
 
 def test_verification_file_only_for_production(tmp_path):
     base = "https://gak02.github.io/hrdata-generator/"
-    build_pages(tmp_path, base, now=datetime(2027, 1, 18, 9, 17, tzinfo=JST))
-    check_public_pages(tmp_path, base, week=4)
+    now = max(datetime(2027, 1, 18, 9, 17, tzinfo=JST), datetime.now(JST))
+    build_pages(tmp_path, base, now=now)
+    check_public_pages(tmp_path, base, week=4, as_of=now.date())
     for site in (tmp_path, tmp_path / "en"):
-        assert len(list(site.glob("hr_workforce_2026-01_*"))) == 4
-        assert len(list(site.glob("hr_workforce_2026-02_*"))) == 4
+        for offset in (11, 12):
+            start = now - relativedelta(months=offset)
+            assert len(list(site.glob(f"hr_workforce_{start:%Y-%m}_*"))) == 4
     (proof,) = tmp_path.glob("google*.html")
     assert (
         proof.read_text(encoding="utf-8") == f"google-site-verification: {proof.name}"
