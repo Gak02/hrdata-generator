@@ -1,0 +1,39 @@
+name: Scheduled practice guides
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/guide-releases.yml"]
+  schedule:
+    - cron: "17 9 28 12 *"
+      timezone: Asia/Tokyo
+    - cron: "17 9 4,11,18 1 *"
+      timezone: Asia/Tokyo
+
+permissions: {}
+
+jobs:
+  calendar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      active: ${{ steps.window.outputs.active }}
+    steps:
+      - name: Limit releases to the four approved Mondays in Japan
+        id: window
+        env:
+          TZ: Asia/Tokyo
+        run: |
+          # Cron has no year field. The same calendar dates in later years do nothing.
+          case "$(date +%F)" in
+            2026-12-28|2027-01-04|2027-01-11|2027-01-18)
+              echo "active=true" >> "$GITHUB_OUTPUT" ;;
+          esac
+  publish:
+    needs: calendar
+    # A push changing this file checks the build without deploying it.
+    if: github.event_name == 'push' || needs.calendar.outputs.active == 'true'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: Gak02/hrdata-generator/.github/workflows/pages.yml@codex/always-on-web
