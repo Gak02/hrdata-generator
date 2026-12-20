@@ -40,7 +40,10 @@ self.onmessage = async ({ data: request }) => {
       const file = bridge.export_file(request.kind);
       try {
         const [name, mime, data] = file.toJs();
-        self.postMessage({ type: "file", name, mime, data }, [data.buffer]);
+        self.postMessage(
+          { type: "file", kind: request.kind, name, mime, data },
+          [data.buffer],
+        );
       } finally {
         file.destroy();
       }

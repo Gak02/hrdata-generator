@@ -1,5 +1,13 @@
 import { drawTrend, drawBreakdown } from "./charts.js";
 
+// A blocked analytics module must never prevent generation or downloads.
+let track = () => {};
+import("./analytics.js")
+  .then((module) => {
+    track = module.track;
+  })
+  .catch(() => {});
+
 const $ = (id) => document.getElementById(id);
 const lang = document.documentElement.lang;
 const t = (ja, en) => (lang === "ja" ? ja : en);
@@ -332,7 +340,12 @@ function failed() {
     true,
   );
 }
+function trackDownload(source, format) {
+  if (["csv", "xlsx", "zip", "json", "audit", "clean"].includes(format))
+    track("download_start", { source, format });
+}
 function receive({ data: message }) {
+  if (!busy) return;
   if (message.type === "progress") {
     status(
       message.stage === "loading"
@@ -367,6 +380,8 @@ function receive({ data: message }) {
   }
   setBusy(false);
   status("");
+  if (message.type === "result") track("generate_success");
+  if (message.type === "file") trackDownload("generated", message.kind);
 }
 
 function run(request) {
@@ -400,6 +415,9 @@ $("settings").onsubmit = (event) => {
   if (!$("generate").disabled) run({ type: "generate", payload: settings() });
 };
 $("report").onclick = (event) => {
+  const link = event.target.closest("a[download][data-kind]");
+  if (link && current === sample && event.isTrusted && !event.defaultPrevented)
+    trackDownload("sample", link.dataset.kind);
   const button = event.target.closest("button[data-kind]");
   if (button && !lost) run({ type: "download", kind: button.dataset.kind });
 };

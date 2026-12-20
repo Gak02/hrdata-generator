@@ -36,6 +36,7 @@ def build_pages(destination: Path, base_url: str = ""):
     destination.mkdir(parents=True, exist_ok=True)
     for filename in (
         "app.js",
+        "analytics.js",
         "charts.js",
         "style.css",
         "team.svg",
@@ -100,6 +101,12 @@ def build_pages(destination: Path, base_url: str = ""):
             repo=REPO,
         )
         (target / "index.html").write_text(html, encoding="utf-8")
+    if base_url == "https://gak02.github.io/hrdata-generator/":
+        # Public proof for this URL prefix only. Keep it across Pages deployments.
+        proof = "google010e51362803f60d.html"
+        (destination / proof).write_text(
+            f"google-site-verification: {proof}", encoding="utf-8"
+        )
     if base_url:
         urls = "".join(
             f"<url><loc>{escape(base_url + path)}</loc></url>" for path in ("", "en/")
