@@ -1,0 +1,55 @@
+name: Verify the HR Data Generator URL prefix
+on:
+  workflow_dispatch:
+    inputs:
+      verify:
+        description: Verify the public file on the HR site
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  setup:
+    if: github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    permissions:
+      id-token: write
+    steps:
+      - name: Request a short-lived Google credential
+        uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
+        id: auth
+        with:
+          workload_identity_provider: projects/852546587021/locations/global/workloadIdentityPools/hr-guides/providers/github
+          service_account: guide-reader@hrdata-guides-917541975.iam.gserviceaccount.com
+          token_format: access_token
+          access_token_scopes: https://www.googleapis.com/auth/siteverification.verify_only
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Prepare or verify a public HTML file for this URL only
+        env:
+          VERIFY: ${{ inputs.verify }}
+          GOOGLE_ACCESS: ${{ steps.auth.outputs.access_token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request
+          url = "https://gak02.github.io/hrdata-generator/"
+          site = {"type": "SITE", "identifier": url}
+          def call(path, **body):
+              request = urllib.request.Request("https://www.googleapis.com/siteVerification/v1/" + path,
+                  json.dumps({"site": site, **body}).encode(),
+                  {"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["GOOGLE_ACCESS"]})
+              with urllib.request.urlopen(request, timeout=30) as reply:
+                  return json.load(reply)
+          file = call("token", verificationMethod="FILE")["token"]
+          if not re.fullmatch(r"google[a-f0-9]{16}\.html", file):
+              raise SystemExit("Unexpected verification filename")
+          print("Public file:", file)
+          if os.environ["VERIFY"] == "true":
+              with urllib.request.urlopen(url+file, timeout=30) as response:
+                  if response.url != url+file or response.read().strip() != ("google-site-verification: "+file).encode():
+                      raise SystemExit("Verification file mismatch")
+              verified = call("webResource?verificationMethod=FILE")
+              if verified.get("site") != site:
+                  raise SystemExit("Unexpected URL")
+              print("Verified the HR project URL prefix")
+          PY
