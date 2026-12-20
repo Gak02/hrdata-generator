@@ -26,8 +26,8 @@ function enable() {
   });
   gtag("js", new Date());
   const referrer = document.referrer;
+  // The config command sends the single page view. Do not send another manually.
   gtag("config", id, {
-    send_page_view: false,
     allow_google_signals: false,
     allow_ad_personalization_signals: false,
     cookie_prefix: "hrdata",
@@ -38,7 +38,6 @@ function enable() {
       ? new URL(referrer).origin
       : "",
   });
-  gtag("event", "page_view", { send_to: id });
   const tag = document.createElement("script");
   tag.async = true;
   tag.referrerPolicy = "no-referrer";

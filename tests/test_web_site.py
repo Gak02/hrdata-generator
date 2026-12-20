@@ -28,7 +28,9 @@ def test_bilingual_site_and_downloads(tmp_path):
         assert "https://cdn." not in html
         assert "x.com/hrdata_gen" not in html
         assert 'id="consent"' in html and 'id="privacy-settings"' in html
-        assert (site / root / "analytics.js").is_file()
+        analytics = (site / root / "analytics.js").read_text(encoding="utf-8")
+        assert analytics.count('gtag("config", id') == 1
+        assert 'gtag("event", "page_view"' not in analytics
         assert "www.googletagmanager.com" not in html
         initial = json.loads(html.split('id="initial">')[1].split("</script>")[0])
         assert len(initial["presets"]) == 8
