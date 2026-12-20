@@ -123,7 +123,7 @@ def test_manual_demo_is_offline_and_synthetic(api, monkeypatch):
     monkeypatch.delenv("SEARCH_TOKEN")
     assert search.main(["--demo"]) == 0
     api.connect.assert_not_called()
-    assert api.output.read_text() == "slug=distinct-employees\n"
+    assert api.output.read_text() == "slug=pay-by-tenure-three-sql\n"
     assert "Synthetic rehearsal only" in api.summary.read_text()
 
 
@@ -152,9 +152,9 @@ def test_weekly_guard_and_covered_topics(api, monkeypatch, event):
 
     assert slug() == ""
     last.published = NOW.date().replace(day=16)
-    assert slug() == "distinct-employees"
+    assert slug() == "pay-by-tenure-three-sql"
     opportunities.EDITORIAL.mkdir()
-    (opportunities.EDITORIAL / "distinct-employees.json").touch()
+    (opportunities.EDITORIAL / "pay-by-tenure-three-sql.json").touch()
     assert slug() == ""
 
 

@@ -13,16 +13,17 @@ from hr_generator.presets import preset_config
 from hr_generator.results import generate_result
 from web.build import build_pages
 from web.cloud_model import generate_editions
-from web.cloud_search import SITE
+from web.cloud_search import DEMO_SLUG, SITE
 from web.cloud_topics import TOPICS
 from web.cloud_writer import validate_editions
+from web.comparisons import resolve
 from web.guides import JST, SETTINGS
 from web.prepare_story import prepare_selected
 from web.search_guides import load_story
 
 
 def compose(slug, today):
-    topic = TOPICS[slug]
+    topic = TOPICS.get(slug) or resolve(slug).topic
     meta = {"scenario": topic.scenario, "tool": topic.tool, "format": topic.format}
     expected = {}
     for locale, language in (("ja", "Japanese"), ("en", "English")):
@@ -62,9 +63,9 @@ def preview(path, destination, now):
 
 
 def stage(slug, event, now):
-    if event not in ("workflow_dispatch", "schedule") or slug not in TOPICS:
+    if event not in ("workflow_dispatch", "schedule"):
         raise ValueError("Unexpected topic or event")
-    if event == "workflow_dispatch" and slug != "distinct-employees":
+    if event == "workflow_dispatch" and slug != DEMO_SLUG:
         raise ValueError("Only the fictional example can be rehearsed")
     today = now.astimezone(JST).date()
     story = compose(slug, today)

@@ -10,7 +10,9 @@ from pathlib import Path
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+from web import opportunities
 from web.cloud_topics import TOPICS, match_intent
+from web.comparisons import discover, family, resolve
 from web.opportunities import select_intent, unique_fields
 from web.search_guides import JST, stories
 
@@ -18,8 +20,9 @@ SITE = "https://gak02.github.io/hrdata-generator/"
 PATH = f"/webmasters/v3/sites/{quote(SITE, safe='')}/searchAnalytics/query"
 PACIFIC = ZoneInfo("America/Los_Angeles")
 LIMIT = 25_000
+DEMO_SLUG = "pay-by-tenure-three-sql"
 DEMO = {
-    "keys": ["employee count distinct sql"],
+    "keys": ["SQL 勤続3年未満 平均年収 比較"],
     "clicks": 0,
     "impressions": 8,
     "position": 6,
@@ -91,6 +94,7 @@ def _count(value) -> int:
 
 def rank(rows: list) -> str:
     seen = set()
+    covered = {family(p.stem) for p in opportunities.EDITORIAL.glob("*.json")}
     # API ordering is by clicks. Keep the original editorial review window
     # of up to 1,000 queries by impressions within this single response.
     candidates = []
@@ -118,8 +122,8 @@ def rank(rows: list) -> str:
             or position < 1
         ):
             raise ValueError("Invalid metrics")
-        intent = match_intent(keys[0])
-        if intent:
+        intent = match_intent(keys[0]) or discover(keys[0])
+        if intent and family(intent) not in covered:
             candidates.append(
                 {
                     "intent": intent,
@@ -155,7 +159,7 @@ def choose(event: str, token: str, now: datetime, *, demo=False) -> tuple[str, s
     if any(story.published.isocalendar()[:2] == week for story in stories().values()):
         return "", "This week already has a search guide."
     if demo:
-        if winner != "distinct-employees":
+        if winner != DEMO_SLUG:
             return "", "The synthetic rehearsal topic is unavailable."
         return winner, "Synthetic rehearsal only."
     if winner == "no_data":
@@ -163,7 +167,7 @@ def choose(event: str, token: str, now: datetime, *, demo=False) -> tuple[str, s
     if winner == "no_candidate":
         return "", "No eligible unpublished exercise."
     if winner not in TOPICS:
-        raise ValueError("Unknown topic")
+        resolve(winner)
     return winner, "Eligible exercise selected."
 
 

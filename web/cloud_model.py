@@ -10,6 +10,7 @@ from pathlib import Path
 
 from web.cloud_steps import STEPS
 from web.cloud_writer import SCHEMA, prompt, validate_copy, validate_editions
+from web.comparisons import resolve
 from web.opportunities import unique_fields
 
 # Keep labels, units and denominators attached to the reviewed SQL aliases.
@@ -147,7 +148,7 @@ def _server():
                 process.kill()
 
 
-def _write(brief, language, answer):
+def _write(brief, language, answer, exercise):
     system = (
         "全ての項目を自然な日本語で書きます。短い題名と、各項目につき一、二文です。"
         "記号やプレースホルダーを使わず、文章で説明します。"
@@ -179,7 +180,12 @@ def _write(brief, language, answer):
             if not isinstance(item, dict) or set(item) != set(SCHEMA["required"]):
                 reason = "unexpected fields"
                 continue
-            item["steps"] = STEPS[brief["topic"]][language]
+            if exercise:
+                item["steps"] = exercise.steps[language]
+                item["title"] = exercise.titles[language]
+                item["question"] = exercise.questions[language]
+            else:
+                item["steps"] = STEPS[brief["topic"]][language]
             item["answer"] = answer
             reason = "copy validation"
             try:
@@ -211,7 +217,14 @@ def _write(brief, language, answer):
 
 def generate_editions(brief: dict) -> dict:
     """Return validated, localized prose only. No partial or substitute drafts."""
-    ja, en = ANSWERS[brief["topic"]]
+    slug = brief["topic"]
+    exercise = None if slug in ANSWERS else resolve(slug)
+    ja, en = (
+        (exercise.answers["ja"], exercise.answers["en"]) if exercise else ANSWERS[slug]
+    )
     with _server():
-        editions = {"ja": _write(brief, "ja", ja), "en": _write(brief, "en", en)}
+        editions = {
+            "ja": _write(brief, "ja", ja, exercise),
+            "en": _write(brief, "en", en, exercise),
+        }
     return validate_editions(editions, brief)

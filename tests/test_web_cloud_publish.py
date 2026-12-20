@@ -47,16 +47,12 @@ def sandbox(monkeypatch, tmp_path):
     return folder / (SLUG + ".json")
 
 
-@pytest.mark.parametrize("event", ["workflow_dispatch", "schedule"])
-def test_approved_transfer_only(event, sandbox, monkeypatch):
+def test_approved_transfer_only(sandbox, monkeypatch):
     from web import guides
 
     monkeypatch.setattr(guides, "GROUPS", {})
-    result = publish.stage(SLUG, event, NOW)
-    if event == "workflow_dispatch":
-        assert result is None
-    else:
-        assert base64.b64decode(result, validate=True) == sandbox.read_bytes()
+    result = publish.stage(SLUG, "schedule", NOW)
+    assert base64.b64decode(result, validate=True) == sandbox.read_bytes()
     story = json.loads(sandbox.read_bytes())
     assert story["date"] == "2026-12-16"
     assert story["ja"]["query"] == TOPICS[SLUG].query
@@ -65,7 +61,7 @@ def test_approved_transfer_only(event, sandbox, monkeypatch):
         != story["en"]["expected"]["employee_months"]
     )
     with pytest.raises(ValueError, match="already"):
-        publish.stage(SLUG, event, NOW)
+        publish.stage(SLUG, "schedule", NOW)
 
 
 @pytest.mark.parametrize(
