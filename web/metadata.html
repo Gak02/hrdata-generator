@@ -1,0 +1,22 @@
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }} | HR Data Generator</title>
+  <meta name="description" content="{{ description }}">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ description }}">
+  <meta property="og:type" content="{{ page_type|default('website') }}">
+  <meta property="og:site_name" content="HR Data Generator">
+  {% if base %}
+  <link rel="canonical" href="{{ url }}">
+  <link rel="alternate" hreflang="ja" href="{{ base }}{{ path }}">
+  <link rel="alternate" hreflang="en" href="{{ base }}en/{{ path }}">
+  <link rel="alternate" hreflang="x-default" href="{{ base }}{{ path }}">
+  <meta property="og:url" content="{{ url }}">
+  <meta property="og:image" content="{{ base }}share-{{ lang }}.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="{{ title }}">
+  <meta name="twitter:card" content="summary_large_image">
+  {% endif %}
+  <link rel="icon" href="{{ root }}logo.svg">
+  <link rel="stylesheet" href="{{ root }}style.css">

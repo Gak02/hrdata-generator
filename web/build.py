@@ -4,23 +4,35 @@ import argparse
 import json
 import shutil
 from dataclasses import asdict
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 from xml.sax.saxutils import escape
-from zoneinfo import ZoneInfo
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
 from hr_generator.presets import PATTERNS, PRESETS, QUALITY, SALARIES, preset_config
 from web.bridge import MAX_ESTIMATED_ROWS, export_file, generate
+from web.guides import JST, SETTINGS, create_lessons, render_guides
 
 HERE = Path(__file__).resolve().parent
 DIST = HERE.parent / "dist"
 REPO = "https://github.com/Gak02/hrdata-generator"
+LAUNCH_MONTH = date(2026, 12, 1)
 
 
-def build_pages(destination: Path, base_url: str = ""):
+def build_demo(target, config):
+    payload = {"config": config, "mode": "clean", "rate": 5}
+    result = json.loads(generate(json.dumps(payload)))
+    files = {}
+    for kind in ("csv", "xlsx", "zip", "json"):
+        name, _, content = export_file(kind)
+        (target / name).write_bytes(content)
+        files[kind] = name
+    return result, files
+
+
+def build_pages(destination: Path, base_url: str = "", *, now: datetime | None = None):
     if base_url:
         parsed = urlsplit(base_url)
         if (
@@ -38,6 +50,8 @@ def build_pages(destination: Path, base_url: str = ""):
         "app.js",
         "analytics.js",
         "charts.js",
+        "guides.js",
+        "guides.css",
         "style.css",
         "team.svg",
         "share-ja.png",
@@ -59,13 +73,23 @@ def build_pages(destination: Path, base_url: str = ""):
         "ensure_ascii": False,
     }
     template = environment.get_template("index.html")
-    today = datetime.now(ZoneInfo("Asia/Tokyo")).date()
+    now = now or datetime.now(JST)
+    today = now.astimezone(JST).date()
+    paths = ["", "en/"]
 
     for idx, (lang, language, subdir) in enumerate(
         (("ja", "Japanese", ""), ("en", "English", "en/"))
     ):
         target = destination / subdir
         target.mkdir(exist_ok=True)
+        context = {
+            "lang": lang,
+            "t": lambda ja, en, index=idx: (ja, en)[index],
+            "base": base_url,
+            "repo": REPO,
+        }
+        lessons = create_lessons(target, language, now)
+        paths.extend(render_guides(environment, target, lessons, **context))
         presets = {
             key: {
                 "config": asdict(preset_config(key, language, today=today)),
@@ -75,14 +99,21 @@ def build_pages(destination: Path, base_url: str = ""):
             }
             for key, p in PRESETS.items()
         }
-        initial = {"config": presets["workforce"]["config"], "mode": "clean", "rate": 5}
-        result = json.loads(generate(json.dumps(initial)))
-        files = {}
-        for kind in ("csv", "xlsx", "zip", "json"):
-            name, _, content = export_file(kind)
-            (target / name).write_bytes(content)
-            files[kind] = name
+        # Keep last month's sample links alive for cached pages across releases.
+        previous = today.replace(day=1) - timedelta(days=1)
+        if previous >= LAUNCH_MONTH:
+            build_demo(
+                target, asdict(preset_config("workforce", language, today=previous))
+            )
+        result, files = build_demo(target, presets["workforce"]["config"])
         data = {
+            "practice": {
+                "settings": SETTINGS,
+                "guides": {
+                    item.guide.slug: [item.guide.scenario, item.guide.mode]
+                    for item in lessons
+                },
+            },
             "presets": presets,
             "salaries": SALARIES,
             "quality": {k: v[idx] for k, v in QUALITY.items()},
@@ -93,12 +124,11 @@ def build_pages(destination: Path, base_url: str = ""):
         html = template.render(
             data=data,
             files=files,
-            lang=lang,
-            t=lambda ja, en, index=idx: (ja, en)[index],
-            base=base_url,
+            **context,
+            featured=lessons[:3],
+            path="",
             url=base_url + subdir,
             root="../" if subdir else "./",
-            repo=REPO,
         )
         (target / "index.html").write_text(html, encoding="utf-8")
     if base_url == "https://gak02.github.io/hrdata-generator/":
@@ -109,7 +139,7 @@ def build_pages(destination: Path, base_url: str = ""):
         )
     if base_url:
         urls = "".join(
-            f"<url><loc>{escape(base_url + path)}</loc></url>" for path in ("", "en/")
+            f"<url><loc>{escape(base_url + path)}</loc></url>" for path in paths
         )
         (destination / "sitemap.xml").write_text(
             f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>\n',

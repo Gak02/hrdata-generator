@@ -1,0 +1,121 @@
+<!doctype html>
+{% from "icons.html" import icon %}
+{% set home = root ~ t("", "en/") %}
+{% set hub = home ~ "guides/" %}
+{% set hub_title = t("人事データ分析の練習問題集", "HR analytics tutorials") %}
+{% set sections = {"tools": t("ツールの使い方から学ぶ", "Learn a tool"), "analysis": t("人事の課題から学ぶ", "Answer an HR question")} %}
+{% set formats = {"xlsx":"Excel", "csv":"CSV", "zip":t("8テーブル ZIP","8-table ZIP"), "clean":t("元データ CSV", "Original CSV"), "audit":t("変更箇所 CSV", "Answer key CSV")} %}
+{% if lesson %}
+  {% set a = lesson.article %}
+  {% set title = a.title %}
+  {% set description = a.description %}
+  {% set page_type = "article" %}
+{% else %}
+  {% set title = hub_title ~ t("｜Excel・SQL・BIの無料教材", " with free Excel, SQL and BI datasets") %}
+  {% set description = t("架空の社員データでExcelの在籍人数集計やSQLのJOIN、Power BI、Tableauを練習。離職や給与の分析に使えるサンプル、手順、解答を無料で公開しています。", "Practise Excel, SQL joins, Power BI and Tableau with synthetic employee data. Download free sample files and check your answers for retention, salary and staffing exercises.") %}
+{% endif %}
+<html lang="{{ lang }}">
+<head>
+{% include "metadata.html" %}
+  <link rel="stylesheet" href="{{ root }}guides.css">
+  {% if base %}
+  {% set crumbs = [{"@type":"ListItem","position":1,"name":"HR Data Generator","item":base ~ t("", "en/")},{"@type":"ListItem","position":2,"name":hub_title,"item":base ~ t("", "en/") ~ "guides/"}] %}
+  {% if lesson %}
+  {% set crumbs = crumbs + [{"@type":"ListItem","position":3,"name":title,"item":url}] %}
+  <script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"Article","headline":title,"description":description,"inLanguage":lang,"author":{"@type":"Organization","name":"HR Data Generator","url":base},"mainEntityOfPage":url,"isAccessibleForFree":true}|tojson }}</script>
+  {% endif %}
+  <script type="application/ld+json">{{ {"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":crumbs}|tojson }}</script>
+  {% endif %}
+  <script type="module" src="{{ root }}guides.js"></script>
+</head>
+<body>
+{% include "icons.html" %}
+<header><div class="wrap top">
+  <a class="brand" href="{{ home }}"><img src="{{ root }}logo.svg" width="34" height="34" alt="">HR Data Generator</a>
+  <nav>
+    <a href="{{ home }}">{{ icon("controls") }}{{ t("データを生成", "Generator") }}</a>
+    <a href="{{ root }}{{ t('en/', '') }}{{ path }}" hreflang="{{ t('en','ja') }}">{{ icon("globe") }}{{ t("English", "日本語") }}</a>
+  </nav>
+</div></header>
+<main class="wrap">
+{% if not lesson %}
+  <div class="hero">
+    <div>
+      <h1>{{ hub_title }}</h1>
+      <p>{{ t("期首160人の架空の会社を題材に、手元で分析して解答と比べてみましょう。", "Work through a year of synthetic records for a company starting with 160 employees.") }}</p>
+      <p>{{ t("全", "") }}{{ lessons|length }}{{ t("問 ・ サンプルデータと解説付き ・ 登録不要", " exercises · Free files and solutions · No sign-up") }}</p>
+    </div>
+    <img src="{{ root }}team.svg" alt="" width="340" height="111">
+  </div>
+  {% include "consent.html" %}
+  <div class="jump"><a href="#tools">{{ t("ツール別","By tool") }} ↓</a><a href="#analysis">{{ t("人事の課題別","By HR topic") }} ↓</a></div>
+  <div class="library">
+  {% for key, label in sections.items() %}
+    <section id="{{ key }}" class="panel">
+      <h2>{{ icon("controls" if key == "tools" else "trend") }}{{ label }}</h2>
+      {% for item in lessons if item.group == key %}
+        <a class="entry" href="{{ item.guide.slug }}/">
+          <div class="file-types"><strong>{{ item.article.tool }}</strong> {{ item.guide.formats | select("in", ["csv","xlsx","zip"]) | map("upper") | join(" / ") }}</div>
+          <h3>{{ item.article.title }}</h3>
+          <p>{{ item.article.description }}</p>
+        </a>
+      {% endfor %}
+    </section>
+  {% endfor %}
+  </div>
+{% else %}
+  <div class="crumb"><a href="{{ hub }}">{{ hub_title }}</a><span aria-hidden="true">/</span><a href="{{ hub }}#{{ lesson.group }}">{{ sections[lesson.group] }}</a></div>
+  {% include "consent.html" %}
+  <article class="workbook">
+    <div class="opening">
+      <span class="tool">{{ a.tool }}</span>
+      <h1>{{ a.title }}</h1>
+      <p>{{ a.intro }}</p>
+    </div>
+    <aside class="panel resources">
+      <h2>{{ icon("folder") }}{{ t("この問題の練習データ", "Practice files") }}</h2>
+      <p>{{ t("2025年1〜12月・期首160人", "Jan–Dec 2025 · 160 opening staff") }}</p>
+      <div class="downloads">
+        {% for kind, name in lesson.files.items() %}
+        <a class="button{{ ' primary' if loop.first }}" data-kind="{{ kind }}" href="../data/{{ name }}" download>{{ icon("download") }}{{ formats[kind] }}</a>
+        {% endfor %}
+      </div>
+      <p class="hint">{{ t("すべて架空のデータです。集計結果から実際の企業の傾向や因果関係は判断できません。", "All records are fictional. These results cannot establish real-world trends or causes.") }}</p>
+      <a class="customize" href="{{ home }}#practice={{ lesson.guide.slug }}">{{ icon("controls") }}{{ t("生成条件を変えて練習する", "Customise the dataset") }} →</a>
+    </aside>
+    <div class="lesson panel">
+      <section class="task">
+        <h2>{{ icon("book") }}{{ t("練習問題", "Your task") }}</h2>
+        <p>{{ a.question }}</p>
+      </section>
+      <h2>{{ t("分析の手順", "Step by step") }}</h2>
+      <ol>
+      {% for step in a.steps %}<li>{{ step }}</li>{% endfor %}
+      </ol>
+      {% if a.code %}
+      <div class="snippet">
+        <div class="heading">
+          <h3>{{ a.code_label }}</h3>
+          <button type="button" id="copy" aria-live="polite" data-success="{{ t('コピーしました','Copied') }}" data-error="{{ t('手動で選択してください','Select manually') }}" hidden>{{ t("コピー","Copy") }}</button>
+        </div>
+        <pre tabindex="0"><code>{{ a.code }}</code></pre>
+      </div>
+      {% endif %}
+      <details>
+        <summary>{{ t("解答と考え方を見る", "Check your answer") }}</summary>
+        <p>{{ a.answer }}</p>
+      </details>
+      <h2>{{ t("集計でつまずきやすい点", "What to watch for") }}</h2>
+      <p>{{ a.pitfall }}</p>
+    </div>
+  </article>
+  <section class="related">
+    <h2>{{ t("次の練習問題", "Try another exercise") }}</h2>
+    {% for item in related %}<a href="../{{ item.guide.slug }}/">{{ item.article.title }} →</a>{% endfor %}
+    <a href="{{ hub }}">{{ t("練習問題をすべて見る","All tutorials") }} →</a>
+  </section>
+{% endif %}
+</main>
+{% include "footer.html" %}
+</body>
+</html>

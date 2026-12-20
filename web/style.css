@@ -837,3 +837,66 @@ footer a {
     min-width: 0;
   }
 }
+
+.to-guides,
+.featured small {
+  color: var(--blue);
+}
+#practice-note {
+  background: #e6f0ff;
+  color: #244675;
+  padding: 13px 18px;
+  border-radius: 10px;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+#practice-back {
+  display: inline-block;
+  font-weight: 600;
+}
+.featured {
+  margin-top: 36px;
+}
+.featured .heading a {
+  flex: none;
+  font-size: 14px;
+  font-weight: 600;
+}
+.featured > div + div {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+.featured > div + div a {
+  color: var(--ink);
+  font-weight: 600;
+  padding: 16px 20px;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.featured small {
+  display: block;
+  margin-bottom: 4px;
+}
+@media (max-width: 760px) {
+  .faq-link {
+    display: none;
+  }
+  .featured > div + div {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+  .featured > div + div a {
+    padding: 12px 16px;
+  }
+}
+@media (max-width: 380px) {
+  .brand {
+    font-size: 15px;
+  }
+  nav {
+    gap: 8px;
+  }
+}

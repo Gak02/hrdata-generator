@@ -1,0 +1,11 @@
+  <section id="consent" aria-label="{{ t('アクセス解析の設定', 'Analytics settings') }}" hidden>
+    <div>
+      <strong>{{ t("利用状況の計測にご協力いただけますか？", "Help us improve this tool?") }}</strong>
+      <p>{{ t("同意すると、Google アナリティクスがCookieを使って閲覧・生成成功・ダウンロード開始を計測します。生成データと入力値は送信しません。拒否しても全機能を利用でき、下部の設定でいつでも変更できます。", "With permission, Google Analytics uses cookies to measure page views, successful generations and download starts. We exclude form values and generated data. All features work if you decline. You can change this in the footer.") }}
+      <a href="https://policies.google.com/technologies/partner-sites?hl={{ lang }}" target="_blank" rel="noopener noreferrer">{{ t("Googleのデータ利用","How Google uses data") }} ↗</a></p>
+    </div>
+    <div class="files">
+      <button type="button" id="decline" class="button">{{ t("拒否する", "Decline") }}</button>
+      <button type="button" id="accept" class="button">{{ t("同意する", "Accept") }}</button>
+    </div>
+  </section>

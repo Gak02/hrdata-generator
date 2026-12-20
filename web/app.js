@@ -12,7 +12,7 @@ const $ = (id) => document.getElementById(id);
 const lang = document.documentElement.lang;
 const t = (ja, en) => (lang === "ja" ? ja : en);
 const format = (n) => n.toLocaleString("en-US");
-const { sample, presets, quality, salaries, limit } = JSON.parse(
+const { sample, presets, quality, salaries, limit, practice } = JSON.parse(
   $("initial").textContent,
 );
 const rates = [
@@ -131,6 +131,7 @@ function reset() {
   $("mode").value = sample.mode;
   $("rate").value = sample.rate;
   $("advanced").open = false;
+  if ($("practice-note")) $("practice-note").hidden = true;
   validate();
 }
 $("reset").onclick = reset;
@@ -292,6 +293,7 @@ function render(result) {
   document.querySelector('[data-kind="json"] span').textContent =
     rows > 100000 ? "JSON.gz" : "JSON";
   if (result !== sample) {
+    if ($("practice-note")) $("practice-note").hidden = true;
     // Remove sample URLs so opening a link in another tab cannot save stale data.
     for (const a of buttons.filter((b) => b.tagName === "A")) {
       const button = document.createElement("button");
@@ -302,6 +304,8 @@ function render(result) {
       buttons[buttons.indexOf(a)] = button;
     }
     $("language").target = "_blank";
+    for (const link of document.querySelectorAll('a[href^="./guides/"]'))
+      link.target = "_blank";
   }
   exercises();
   selectTab(tabs[0]);
@@ -424,3 +428,15 @@ $("report").onclick = (event) => {
 reset();
 toggleForm(!mobile.matches);
 render(sample);
+// A guide can prefill a known scenario, never start a download or run Python.
+const lesson = location.hash.match(/^#practice=([a-z0-9-]+)$/)?.[1];
+if (lesson && practice && Object.hasOwn(practice.guides, lesson)) {
+  const [scenario, mode] = practice.guides[lesson];
+  fill({ ...presets[scenario].config, ...practice.settings });
+  $("mode").value = mode;
+  $("practice-note").hidden = false;
+  $("practice-back").href = "./guides/" + lesson + "/";
+  $("language").hash = location.hash;
+  toggleForm(true);
+  validate();
+}

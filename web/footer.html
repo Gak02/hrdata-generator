@@ -1,0 +1,8 @@
+<footer class="wrap">
+  <span>HR Data Generator</span>
+  <a href="{{ repo }}" target="_blank" rel="noopener">GitHub</a>
+  <button id="privacy-settings" hidden>{{ t("アクセス解析の設定","Analytics settings") }}</button>
+  <a href="mailto:hrdata.generator@gmail.com">{{ t("お問い合わせ","Contact") }}</a>
+  {% if base %}<a href="{{ root }}sitemap.xml">{{ t("サイトマップ", "Sitemap") }}</a>{% endif %}
+  <a href="{{ root }}runtime/NOTICE.txt" target="_blank" rel="noopener">{{ t("ライセンス","Licenses") }}</a>
+</footer>

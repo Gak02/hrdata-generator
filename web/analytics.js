@@ -84,7 +84,12 @@ export function track(event, details = {}) {
 
 if (
   location.origin === "https://gak02.github.io" &&
-  [path, path + "en/"].includes(location.pathname)
+  location.pathname.startsWith(path) &&
+  /^(en\/)?(guides\/([a-z0-9-]+\/)?)?$/.test(
+    location.pathname.slice(path.length),
+  ) &&
+  document.querySelector('link[rel="canonical"]')?.href ===
+    location.origin + location.pathname
 ) {
   settings.hidden = false;
   settings.onclick = () => {
