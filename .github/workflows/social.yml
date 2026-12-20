@@ -1,0 +1,30 @@
+name: Weekly X practice preview
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  preview:
+    if: github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false && github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: 8b121f5a4959621ce21f90607398f35c0abead4d
+          persist-credentials: false
+          sparse-checkout: web
+      - name: Check the published exercise and preview Japanese copy
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          {
+            echo '### X 投稿プレビュー'
+            echo
+            echo '手動確認専用です。予約・投稿・Buffer接続は行いません。'
+            echo
+            python3 -m web.social plan
+          } | tee -a "$GITHUB_STEP_SUMMARY"
