@@ -5,22 +5,11 @@ import re
 from web.search_guides import PROSE, _edition
 
 _FIELDS = ("title", "description", "intro", "steps", "question", "answer", "pitfall")
+_WRITTEN = ("title", "description", "intro", "question", "pitfall")
 SCHEMA = {
     "type": "object",
-    "properties": {
-        field: (
-            {
-                "type": "array",
-                "minItems": 3,
-                "maxItems": 7,
-                "items": {"type": "string"},
-            }
-            if field == "steps"
-            else {"type": "string"}
-        )
-        for field in _FIELDS
-    },
-    "required": list(_FIELDS),
+    "properties": {field: {"type": "string"} for field in _WRITTEN},
+    "required": list(_WRITTEN),
     "additionalProperties": False,
 }
 
@@ -39,40 +28,25 @@ def prompt(brief: dict, lang: str) -> str:
     """Give the local writer a single public exercise and no data rows or results."""
     if lang not in {"ja", "en"}:
         raise ValueError("Unsupported language")
-    placeholders = " ".join("{" + key + "}" for key in brief["expected"][lang])
     reference = (
-        f"{brief['tool']} / {brief['format'].upper()} / 2025\n"
-        f"{brief['brief']}\n{brief['query']}\n"
+        f"{brief['tool']} / {brief['format'].upper()} / 2025\n{brief['brief']}\n"
     )
-    if brief["tool"] == "SQL":
-        ja_help, en_help = "SQLは別に掲載します。", "SQL is shown separately."
-    else:
-        ja_help, en_help = (
-            "SQLに頼らず指定のツールだけで完結させてください。",
-            "Use only the requested tool without SQL.",
-        )
     if lang == "ja":
-        return (
-            reference
-            + f"""上記の架空の人事データを使う実習を日本語のJSONで書いてください。
-title は短い題名、description は学べること、intro は業務の背景。
-steps は正しい列名と条件を使う具体的な操作手順を日本語の文で3～5個。
-question は集計値を問う文。answer は単位と意味を添えた解答。
-answer に限り次の記号を全てそのまま使い、数字は書きません。
-{placeholders}
-pitfall は集計を間違える原因と対策。{ja_help} 架空の集計結果や例の数値は書きません。
-実名、企業名、外部リンク、コード、記号 < > @ は禁止。"""
-        )
+        return reference + """架空の人事データで学ぶ実習を日本語のJSONで書いてください。
+title はツールと集計の目的が分かる短い題名です。
+description は読者が習得する技能を説明する一文です。
+intro は担当者がどんな判断にこの集計を使うかを説明します。
+question は集計対象を明確にして、求める数値を全て問う文です。
+pitfall は二重計上や対象の取り違えなどの具体的な失敗例と防ぎ方です。
+手順と解答は別に掲載します。実名、数値の例、コード、リンクは含めません。"""
     return (
         reference
-        + f"""Write one English JSON tutorial using the fictional HR data above.
-Give a concise title, a description of the skill and an intro with a work decision.
-In steps give 3 to 5 clear actions with exact column names and filters.
-Ask for all metrics in question. In answer explain the results with units.
-Use every placeholder below verbatim in answer ONLY. No digits in answer.
-{placeholders}
-In pitfall give one counting mistake and its fix. {en_help} Do not invent counts or example results.
-No names, employers, links, code or symbols < > @."""
+        + """Write a concise English JSON tutorial about this fictional HR dataset.
+Use a short title naming the tool and the task. In description, state the skill the reader will learn.
+In intro, explain a work decision that calls for this analysis.
+In question, ask for all the requested metrics in plain language.
+In pitfall, explain one specific counting mistake and how to avoid it.
+Steps and answers are supplied separately. Omit names, example results, code, variables and links."""
     )
 
 

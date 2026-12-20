@@ -148,26 +148,23 @@ def _server():
 
 
 def _write(brief, language, answer):
-    schema = dict(
-        SCHEMA, properties={**SCHEMA["properties"], "answer": {"const": answer}}
-    )
     system = (
-        "全ての項目と各手順を自然な日本語の文で書きます。列名は原文のまま使います。"
-        "SQL文は書かず、比較条件は言葉で説明します。answer は次の文に固定します。"
+        "全ての項目を自然な日本語で書きます。短い題名と、各項目につき一、二文です。"
+        "記号やプレースホルダーを使わず、文章で説明します。"
         if language == "ja"
-        else "Write every field and step in English only. Keep exact column names. "
-        "Describe filters in words. Omit SQL code. Copy this answer exactly. "
+        else "Write in English only. Use one or two short natural sentences per field and a short title. "
+        "Use plain text with no placeholders, formulas or markup."
     )
     for attempt in range(3):
         payload = {
             "messages": [
-                {"role": "system", "content": system + answer},
+                {"role": "system", "content": system},
                 {"role": "user", "content": prompt(brief, language)},
             ],
-            "response_format": {"type": "json_object", "schema": schema},
+            "response_format": {"type": "json_object", "schema": SCHEMA},
             "temperature": 0.25 + attempt * 0.15,
             "seed": 927 + attempt,
-            "max_tokens": 1200,
+            "max_tokens": 650,
         }
         reason = "transport"
         try:
@@ -179,13 +176,26 @@ def _write(brief, language, answer):
             item = json.loads(
                 choice["message"]["content"], object_pairs_hook=unique_fields
             )
-            if item["answer"] != answer:
-                reason = "incorrect metric labels"
+            if not isinstance(item, dict) or set(item) != set(SCHEMA["required"]):
+                reason = "unexpected fields"
                 continue
-            if brief["tool"] == "Excel":
-                item["steps"] = STEPS[brief["topic"]][language]
+            item["steps"] = STEPS[brief["topic"]][language]
+            item["answer"] = answer
             reason = "copy validation"
-            return validate_copy(item, brief, language)
+            try:
+                return validate_copy(item, brief, language)
+            except ValueError as exc:
+                # Only public, fixed error categories can reach workflow logs.
+                reason = {
+                    "Placeholders belong in the answer only": "placeholder",
+                    "Unexpected numerical claim": "unsupported number",
+                    "Unsafe content or unverified claim": "unsafe content",
+                    "Write a localized sentence in each field": "language",
+                    "Repeated exercise content": "duplicate",
+                    "Expected plain educational text": "plain text",
+                    "Repeated steps or excessive title length": "length",
+                    "Title language mismatch": "title language",
+                }.get(str(exc), "copy validation")
         except (
             ValueError,
             TypeError,

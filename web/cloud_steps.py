@@ -1,4 +1,4 @@
-"""Reviewed Excel instructions for the fixed 2025 practice workbooks."""
+"""Reviewed Excel and SQL instructions for the fixed 2025 practice downloads."""
 
 _TABLE_JA = (
     "見出しから最終行までの表全体を選択し、［挿入］の［テーブル］で先頭行を見出しにします。"
@@ -190,6 +190,104 @@ STEPS = {
                 "Read the counts for New graduate and Experienced. Check their sum against the grand total. "
                 "Trace one new hire by emp_id in the source to confirm only the primary row for the hire month counts."
             ),
+        ],
+    },
+    "salary-budget": {
+        "ja": [
+            "CSVを Roster として取り込みます。salary は数値、空欄はNULL、base_date、resign_date、is_primary_position は文字列にします。",
+            "base_date が 2025-12-01、is_primary_position が True、resign_date が 2999-12-31 の行に絞ります。これで年末在籍者の主所属が残ります。",
+            "掲載のSQLを実行し、salary に値がある人数を covered、全行数から covered を引いた人数を missing で確認します。",
+            "annual は記録のある年収額の合計です。単位は円です。ほかの月まで加えると、同じ人の年収が重複します。",
+        ],
+        "en": [
+            "Import the CSV as Roster. Use a numeric type for salary, NULL for blanks and text for base_date, resign_date and is_primary_position.",
+            "Keep rows with base_date set to 2025-12-01, is_primary_position set to True and resign_date set to 2999-12-31. These are the primary assignments still active at year-end.",
+            "Run the supplied SQL. Read covered as the count of populated salary values. Subtract that count from the filtered row count to check missing.",
+            "Read annual as the sum of known annual salary rates in USD. Including earlier months would count the same annual rate repeatedly.",
+        ],
+    },
+    "bonus-budget": {
+        "ja": [
+            "ZIPから Compensation.csv を取り出し、Compensation として読み込みます。emp_id は文字列、bonus_amount は数値とし、空欄はNULLにします。",
+            "2025年分の表で bonus_amount が0より大きい行だけを使います。これで未記録の行と支給額が0円の行が外れます。",
+            "掲載のSQLを実行します。recipients では emp_id の重複を除き、同じ人に複数回支給しても1人と数えます。",
+            "total では対象の全行の bonus_amount を円単位で合計します。同じ金額の支給が複数あっても、金額は重複を除かずに足します。",
+        ],
+        "en": [
+            "Extract Compensation.csv from the ZIP and import it as Compensation. Use text for emp_id, a numeric type for bonus_amount and NULL for blanks.",
+            "Keep only positive bonus_amount values in this 2025 file. This removes both zero amounts and missing payments.",
+            "Run the supplied SQL. The recipients column counts distinct emp_id values, so a person paid more than once counts once.",
+            "Read total as the sum of bonus_amount in USD across all qualifying payments. Include every payment even when amounts match.",
+        ],
+    },
+    "exit-reasons": {
+        "ja": [
+            "ZIP内の Resignation.csv を Resignation として取り込みます。resignation_reason は文字列にし、理由の区切り記号や空白を残します。",
+            "この表は2025年の退職者1人につき1行です。掲載のSQLを実行し、全行を数えた exits を確認します。",
+            "voluntary は resignation_reason が自己都合の3区分に一致する件数です。SQLには日本語版と英語版それぞれの表記が入っています。",
+            "career はそのうち「自己都合 - キャリアチェンジ」の件数です。career は voluntary に、voluntary は exits に含まれるため、3列は合算しません。",
+        ],
+        "en": [
+            "Extract Resignation.csv from the ZIP and load it as Resignation. Import resignation_reason as text and preserve spaces and punctuation in each label.",
+            "Each row represents one person who left in 2025. Run the supplied SQL and check the full row count in exits.",
+            "Read voluntary as the count of rows where resignation_reason matches any of the three voluntary categories. The query lists labels for both language editions.",
+            "Read career as the count marked Voluntary - Career Change. These departures already count toward voluntary and exits, so adding the columns would double-count people.",
+        ],
+    },
+    "hiring-channels": {
+        "ja": [
+            "ZIP内の Recruitment.csv を Recruitment として読み込みます。outcome、source と日付列は文字列にし、日付は年・月・日の順でハイフン区切りのままにします。",
+            "outcome が hired で、hire_date が 2025-01-01 から 2025-12-31 までの行を両端を含めて選びます。応募日で区切ると前年に応募した入社者が漏れます。",
+            "掲載のSQLを実行し、対象の全件数を hires で確認します。source が referral の件数が referrals、agency の件数が agencies です。",
+            "hires から referrals と agencies を引き、ほかの経路からの入社人数も確認します。採用率を比較するには、別途、経路ごとの応募者数も必要です。",
+        ],
+        "en": [
+            "Extract Recruitment.csv from the ZIP and import it as Recruitment. Keep outcome, source and the dates as text. Preserve the year-month-day order and hyphens.",
+            "Keep rows with outcome set to hired and hire_date from 2025-01-01 through 2025-12-31 inclusive. Filtering on application date could miss people who applied the previous year.",
+            "Run the supplied SQL. Read hires as the total number of matching rows. The referrals and agencies columns count rows where source is referral and agency respectively.",
+            "Subtract referrals and agencies from hires to check the contribution of other channels. Comparing conversion rates would also require counts of applicants by channel.",
+        ],
+    },
+    "distinct-employees": {
+        "ja": [
+            "2025年分のCSVを Roster として取り込みます。emp_id と is_primary_position はどちらも文字列にします。",
+            "is_primary_position が True の主所属だけを選びます。年間に一度でも在籍した人を数えるため、退職者の行も残します。",
+            "掲載のSQLを実行します。employee_months は対象行をすべて数えた延べ人月、people は emp_id の重複を除いた実人数です。",
+            "12か月在籍した人は employee_months に12、people に1加わります。年内の在籍者に1人ずつ案内を送る場合は people を使います。",
+        ],
+        "en": [
+            "Import the 2025 CSV as Roster. Load emp_id and is_primary_position as text.",
+            "Keep only primary rows where is_primary_position is True. Leave people who departed during the year in scope because the list covers anyone employed during the year.",
+            "Run the supplied SQL. The employee_months column counts every matching row. The people column counts each distinct emp_id once.",
+            "Check the units with a full-year employee. That person contributes 12 to employee_months and 1 to people. Use people to size an invitation list with one entry per employee.",
+        ],
+    },
+    "annual-turnover": {
+        "ja": [
+            "CSVを Roster として読み込みます。emp_id、base_date、resign_date、is_primary_position は文字列とし、is_primary_position が True の主所属を使います。",
+            "掲載のSQLを実行し、base_date が 2025-01-01 の行で emp_id の重複を除いた人数を opening で確認します。教材では1月の入社がないため、この人数が年初の在籍者数です。",
+            "exits は年間を通じて resign_date が在籍中を表す 2999-12-31 以外の人を emp_id ごとに1回数えます。年内に入社して退職した人も含めます。",
+            "exits を opening で割り、100を掛けて小数第1位に丸めた値が percent です。分母は年初の人数で固定します。",
+        ],
+        "en": [
+            "Load the CSV as Roster with emp_id, base_date, resign_date and is_primary_position stored as text. Keep primary assignments where is_primary_position is True.",
+            "Run the supplied SQL. Check opening against the distinct emp_id count for base_date 2025-01-01. There are no January hires in this exercise, so this gives the opening headcount.",
+            "For exits, count each emp_id once across the year when resign_date differs from the active marker 2999-12-31. Include people who joined and left during the same year.",
+            "Check percent by dividing exits by opening, multiplying by 100 and rounding to one decimal place. Keep the opening headcount as the denominator throughout.",
+        ],
+    },
+    "grade-promotions": {
+        "ja": [
+            "ZIPから Monthly_Snapshot.csv を取り出し、Monthly_Snapshot として読み込みます。emp_id、base_date、is_primary_position、job_grade は文字列、空欄はNULLにします。",
+            "同じ表に n と d の別名を付け、emp_id で内部結合します。base_date は n で 2025-11-01、d で 2025-12-01 に絞ります。",
+            "両月とも is_primary_position が True で job_grade がNULLでない行を残します。月初の比較なので12月末に退職する人も含みます。",
+            "掲載のSQLを実行し、比較できた人数を comparable、12月の job_grade が11月より高い人数を promotions で確認します。等級は Lv1 から Lv6 の1桁なので文字列の順序で比較できます。",
+        ],
+        "en": [
+            "Extract Monthly_Snapshot.csv from the ZIP and import it as Monthly_Snapshot. Load emp_id, base_date, is_primary_position and job_grade as text. Map blanks to NULL.",
+            "Join the table to itself on emp_id using aliases n and d. Restrict base_date to 2025-11-01 for n and 2025-12-01 for d.",
+            "For both months require is_primary_position to be True and job_grade to be present. These are start-of-month assignments, so December departures still count.",
+            "Run the supplied SQL. Read comparable as the number of matched people and promotions as the number whose December job_grade exceeds their November grade. Text order works here because Lv1 through Lv6 use single digits.",
         ],
     },
 }

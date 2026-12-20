@@ -35,12 +35,14 @@ def sample():
 def test_prompt_uses_only_exercise_material(sample, lang):
     brief, editions = sample
     instructions = prompt(dict(brief, search="private report"), lang)
-    assert "{people}" in instructions and "{months}" in instructions
-    assert brief["query"] in instructions
+    assert "{people}" not in instructions and "{months}" not in instructions
+    assert brief["query"] not in instructions
     assert "private report" not in instructions
     assert str(brief["expected"][lang]["months"]) not in instructions
     assert (
-        set(SCHEMA["required"]) == editions[lang].keys() == SCHEMA["properties"].keys()
+        set(SCHEMA["required"])
+        == editions[lang].keys() - {"steps", "answer"}
+        == SCHEMA["properties"].keys()
     )
     assert validate_copy(editions[lang], brief, lang) == editions[lang]
     assert validate_editions(editions, brief) == editions
@@ -48,7 +50,7 @@ def test_prompt_uses_only_exercise_material(sample, lang):
 
 def test_other_tools_need_standalone_steps(sample):
     brief, _ = sample
-    assert "without SQL" in prompt(dict(brief, tool="Excel"), "en")
+    assert "Excel" in prompt(dict(brief, tool="Excel"), "en")
     with pytest.raises(ValueError):
         prompt(brief, "invalid")
 

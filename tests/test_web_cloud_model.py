@@ -25,6 +25,7 @@ def drafts():
         edition = data[language]
         edition.pop("expected")
         edition.pop("query")
+        edition["steps"] = model.STEPS["distinct-employees"][language]
         out[language] = dict(edition, answer=answer)
     return out
 
@@ -49,13 +50,16 @@ def test_all_reviewed_answers_fit_metrics(brief, drafts):
     def sample(scenario):
         return generate_result(preset_config(scenario, "Japanese", **SETTINGS))
 
-    assert TOPICS.keys() == model.ANSWERS.keys()
+    assert TOPICS.keys() == model.ANSWERS.keys() == model.STEPS.keys()
     for slug, topic in TOPICS.items():
         metrics = topic.expected(sample(topic.scenario))
         for language, answer in zip(("ja", "en"), model.ANSWERS[slug]):
             drafts[language]["answer"] = answer
+            drafts[language]["steps"] = model.STEPS[slug][language]
             brief["expected"][language] = metrics
-        validate_editions(drafts, dict(brief, tool=topic.tool, query=topic.query))
+        validate_editions(
+            drafts, dict(brief, tool=topic.tool, query=topic.query, brief=topic.brief)
+        )
 
 
 def response(body, status=200):
@@ -65,7 +69,11 @@ def response(body, status=200):
 
 
 def completion(draft, finish="stop"):
-    message = {"content": json.dumps(draft)}
+    message = {
+        "content": json.dumps(
+            {k: v for k, v in draft.items() if k not in {"steps", "answer"}}
+        )
+    }
     return response({"choices": [{"message": message, "finish_reason": finish}]})
 
 
@@ -104,7 +112,7 @@ def test_local_grammar_and_sanitized_environment(runner, brief, drafts, tmp_path
         assert headers == {"Content-Type": "application/json"}
         assert b"987654" not in body and b"997766" not in body
         schema = json.loads(body)["response_format"]["schema"]
-        assert schema["properties"]["answer"] == {"const": drafts[lang]["answer"]}
+        assert {"answer", "steps"}.isdisjoint(schema["properties"])
 
 
 def test_retry_only_invalid_edition(runner, brief, drafts):
@@ -112,9 +120,7 @@ def test_retry_only_invalid_edition(runner, brief, drafts):
     http.return_value.getresponse.side_effect = [
         response({"status": "ok"}),
         completion(drafts["ja"]),
-        completion(
-            dict(drafts["en"], answer="{people} months and {employee_months} people.")
-        ),
+        completion(dict(drafts["en"], question="How many {people} are there?")),
         completion(drafts["en"], "length"),
         completion(drafts["en"]),
     ]
@@ -124,7 +130,7 @@ def test_retry_only_invalid_edition(runner, brief, drafts):
 
 
 @pytest.mark.parametrize("slug", model.STEPS)
-def test_use_checked_excel_steps(runner, brief, drafts, slug):
+def test_use_checked_steps(runner, brief, drafts, slug):
     _, http = runner
     topic = TOPICS[slug]
     brief.update(

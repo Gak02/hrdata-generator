@@ -1,4 +1,4 @@
-"""Check reviewed instructions against the site schema and actual workbook layout."""
+"""Check reviewed instructions against the site schema, SQL and workbook layout."""
 
 import re
 from collections import Counter
@@ -15,22 +15,33 @@ from web.cloud_topics import TOPICS
 from web.guides import SETTINGS
 from web.search_guides import _edition
 
+EXCEL = {key for key, topic in TOPICS.items() if topic.tool == "Excel"}
+SQL_FIELDS = {
+    "salary-budget": "Roster salary base_date is_primary_position resign_date covered missing annual",
+    "bonus-budget": "Compensation bonus_amount emp_id recipients total",
+    "exit-reasons": "Resignation resignation_reason exits voluntary career",
+    "hiring-channels": "Recruitment outcome hire_date source hires referrals agencies",
+    "distinct-employees": "Roster emp_id is_primary_position employee_months people",
+    "annual-turnover": "Roster emp_id base_date is_primary_position resign_date opening exits percent",
+    "grade-promotions": "Monthly_Snapshot base_date emp_id is_primary_position job_grade comparable promotions",
+}
 
-def test_reviewed_steps_only_cover_excel():
-    assert STEPS.keys() == {
-        key for key, topic in TOPICS.items() if topic.tool == "Excel"
+
+def test_reviewed_steps_cover_catalog():
+    assert SQL_FIELDS.keys() == {
+        key for key, topic in TOPICS.items() if topic.tool == "SQL"
     }
+    assert STEPS.keys() == TOPICS.keys()
     assert all(editions.keys() == {"ja", "en"} for editions in STEPS.values())
 
 
-@pytest.mark.parametrize("slug", STEPS)
-@pytest.mark.parametrize("lang", ["ja", "en"])
-def test_mock_story_accepts_reviewed_steps(slug, lang):
+def _check_mock_story(slug, lang):
     steps = STEPS[slug][lang]
-    assert isinstance(steps, list) and 3 <= len(steps) <= 6
+    topic = TOPICS[slug]
+    assert isinstance(steps, list) and 3 <= len(steps) <= 5
     for step in steps:
         assert bool(re.search("[ぁ-んァ-ヶ一-龥]", step)) == (lang == "ja")
-        assert not re.search(r"[{}]|SQL", step)
+        assert not re.search(r"[{}]", step)
     item = {
         "title": "集計の練習" if lang == "ja" else "Counting practice",
         "description": "Description",
@@ -42,7 +53,32 @@ def test_mock_story_accepts_reviewed_steps(slug, lang):
         "query": TOPICS[slug].query,
         "expected": {"people": 1},
     }
-    assert _edition(item, "Excel", lang == "ja").steps == tuple(steps)
+    assert _edition(item, topic.tool, lang == "ja").steps == tuple(steps)
+    return " ".join(steps)
+
+
+@pytest.mark.parametrize("slug", sorted(EXCEL))
+@pytest.mark.parametrize("lang", ["ja", "en"])
+def test_excel_steps_stand_alone(slug, lang):
+    text = _check_mock_story(slug, lang)
+    assert "SQL" not in text
+    assert "emp_id" in text and "is_primary_position" in text
+
+
+@pytest.mark.parametrize("slug", SQL_FIELDS)
+@pytest.mark.parametrize("lang", ["ja", "en"])
+def test_sql_steps_match_query_fields_and_constants(slug, lang):
+    text = _check_mock_story(slug, lang)
+    topic = TOPICS[slug]
+    for name in SQL_FIELDS[slug].split():
+        assert name in topic.query and name in text
+    for literal in re.findall(
+        r"'(\d{4}-\d{2}-\d{2}|True|hired|referral|agency)'", topic.query
+    ):
+        assert literal in text
+    known = set(re.findall(r"\d+", topic.brief + " " + topic.query))
+    known.update({"0", "1", "2", "3", "4", "5", "11", "12", "2025"})
+    assert set(re.findall(r"\d+", text)) <= known
 
 
 @pytest.mark.parametrize("lang,language", [("ja", "Japanese"), ("en", "English")])
