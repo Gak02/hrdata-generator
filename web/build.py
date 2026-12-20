@@ -133,10 +133,10 @@ def build_pages(destination: Path, base_url: str = "", *, now: datetime | None =
         (target / "index.html").write_text(html, encoding="utf-8")
     if base_url == "https://gak02.github.io/hrdata-generator/":
         # Public proof for this URL prefix only. Keep it across Pages deployments.
-        proof = "google010e51362803f60d.html"
-        (destination / proof).write_text(
-            f"google-site-verification: {proof}", encoding="utf-8"
-        )
+        for proof in ("google010e51362803f60d.html", "google587c58c4920ca3ca.html"):
+            (destination / proof).write_text(
+                f"google-site-verification: {proof}", encoding="utf-8"
+            )
     if base_url:
         urls = "".join(
             f"<url><loc>{escape(base_url + path)}</loc></url>" for path in paths

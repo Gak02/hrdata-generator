@@ -161,8 +161,14 @@ def test_verification_file_only_for_production(tmp_path):
         for offset in (11, 12):
             start = now - relativedelta(months=offset)
             assert len(list(site.glob(f"hr_workforce_{start:%Y-%m}_*"))) == 4
-    (proof,) = tmp_path.glob("google*.html")
-    assert (
-        proof.read_text(encoding="utf-8") == f"google-site-verification: {proof.name}"
-    )
+    proofs = list(tmp_path.glob("google*.html"))
+    assert {p.name for p in proofs} == {
+        "google010e51362803f60d.html",
+        "google587c58c4920ca3ca.html",
+    }
+    for proof in proofs:
+        assert (
+            proof.read_text(encoding="utf-8")
+            == f"google-site-verification: {proof.name}"
+        )
     assert not list((tmp_path / "en").glob("google*.html"))
