@@ -1,20 +1,39 @@
-name: Verify the HR Data Generator URL prefix
+name: Weekly bilingual search guides
 on:
+  schedule:
+    - cron: "0 10 * * 3"
+      timezone: Asia/Tokyo
   workflow_dispatch:
-    inputs:
-      verify:
-        description: Verify the public file on the HR site
-        type: boolean
-        default: false
+
 permissions: {}
+concurrency:
+  group: hrdata-search-guides
+  cancel-in-progress: false
+
 jobs:
-  setup:
+  demand:
     if: github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-24.04
-    timeout-minutes: 4
+    timeout-minutes: 8
     permissions:
+      contents: read
       id-token: write
+    outputs:
+      revision: ${{ steps.source.outputs.revision }}
+      topic: ${{ steps.report.outputs.slug || steps.demo.outputs.slug }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/codex/always-on-web
+          persist-credentials: false
+      - id: source
+        run: echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: web/requirements.txt
+      - run: python -m pip install -r web/requirements.txt
       - name: Request a short-lived Google credential
         uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3
         id: auth
@@ -22,34 +41,131 @@ jobs:
           workload_identity_provider: projects/852546587021/locations/global/workloadIdentityPools/hr-guides/providers/github
           service_account: guide-reader@hrdata-guides-917541975.iam.gserviceaccount.com
           token_format: access_token
-          access_token_scopes: https://www.googleapis.com/auth/siteverification.verify_only
+          access_token_scopes: https://www.googleapis.com/auth/webmasters.readonly
           create_credentials_file: false
           export_environment_variables: false
-      - name: Prepare or verify a public HTML file for this URL only
+      - name: Read only the HR site and rank unpublished topics
+        id: report
         env:
-          VERIFY: ${{ inputs.verify }}
-          GOOGLE_ACCESS: ${{ steps.auth.outputs.access_token }}
+          SEARCH_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: python -m web.cloud_search
+      - name: Select a fictional example for private rehearsal
+        if: github.event_name == 'workflow_dispatch'
+        id: demo
+        run: python -m web.cloud_search --demo
+
+  write:
+    needs: demand
+    if: needs.demand.outputs.topic != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    outputs:
+      article: ${{ steps.draft.outputs.article }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.demand.outputs.revision }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: web/requirements.txt
+      - run: python -m pip install -r web/requirements.txt "pytest>=8,<10"
+      - name: Verify the pinned CPU runtime and Qwen3 model
+        working-directory: ${{ runner.temp }}
         run: |
-          python3 - <<'PY'
-          import json, os, re, urllib.request
-          url = "https://gak02.github.io/hrdata-generator/"
-          site = {"type": "SITE", "identifier": url}
-          def call(path, **body):
-              request = urllib.request.Request("https://www.googleapis.com/siteVerification/v1/" + path,
-                  json.dumps({"site": site, **body}).encode(),
-                  {"Content-Type": "application/json", "Authorization": "Bearer " + os.environ["GOOGLE_ACCESS"]})
-              with urllib.request.urlopen(request, timeout=30) as reply:
-                  return json.load(reply)
-          file = call("token", verificationMethod="FILE")["token"]
-          if not re.fullmatch(r"google[a-f0-9]{16}\.html", file):
-              raise SystemExit("Unexpected verification filename")
-          print("Public file:", file)
-          if os.environ["VERIFY"] == "true":
-              with urllib.request.urlopen(url+file, timeout=30) as response:
-                  if response.url != url+file or response.read().strip() != ("google-site-verification: "+file).encode():
-                      raise SystemExit("Verification file mismatch")
-              verified = call("webResource?verificationMethod=FILE")
-              if verified.get("site") != site:
-                  raise SystemExit("Unexpected URL")
-              print("Verified the HR project URL prefix")
+          set -euo pipefail
+          mkdir inference
+          cd inference
+          curl --proto '=https' --retry 2 --max-time 180 -fsSL -o runtime.tar.gz \
+            https://github.com/ggml-org/llama.cpp/releases/download/b13546/llama-b13546-bin-ubuntu-x64.tar.gz
+          echo "92c586cb9d028ce9e565c8e70c99c6d35677a6f9ce6fdcfa5f9af8dfff47569a  runtime.tar.gz" | sha256sum --check
+          tar -xzf runtime.tar.gz --strip-components=1
+          curl --proto '=https' --retry 2 --max-time 360 -fsSL -o model.gguf \
+            https://huggingface.co/Qwen/Qwen3-4B-GGUF/resolve/bc640142c66e1fdd12af0bd68f40445458f3869b/Qwen3-4B-Q4_K_M.gguf
+          echo "7485fe6f11af29433bc51cab58009521f205840f5b4ae3a32fa7f92e8534fdf5  model.gguf" | sha256sum --check
+      - name: Write both editions and verify the rendered answers
+        id: draft
+        env:
+          MODEL_DIR: ${{ runner.temp }}/inference
+          TOPIC: ${{ needs.demand.outputs.topic }}
+        run: python -m web.cloud_publish
+      - name: Check the complete site without logging unpublished text
+        run: python -m pytest -q --tb=no --disable-warnings tests/test_web_*.py
+
+  commit:
+    needs: [demand, write]
+    if: github.event_name == 'schedule' && needs.write.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/heads/codex/always-on-web
+          persist-credentials: true
+      - name: Add only one new verified JSON file to the unchanged web branch
+        env:
+          TOPIC: ${{ needs.demand.outputs.topic }}
+          REVISION: ${{ needs.demand.outputs.revision }}
+          ARTICLE: ${{ needs.write.outputs.article }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REVISION"
+          [[ "$TOPIC" =~ ^[a-z]+(-[a-z]+)*$ ]] || exit 1
+          python3 -I - <<'PY'
+          import base64, json, os
+          from datetime import datetime
+          from pathlib import Path
+          from zoneinfo import ZoneInfo
+          data = base64.b64decode(os.environ["ARTICLE"], validate=True)
+          if json.loads(data)["date"] != datetime.now(ZoneInfo("Asia/Tokyo")).date().isoformat():
+              raise SystemExit("Stale draft")
+          folder = Path("web/editorial")
+          if folder.resolve() != Path.cwd() / folder or not 1 <= len(os.environ["TOPIC"]) <= 64:
+              raise SystemExit("Unexpected directory")
+          folder.mkdir(exist_ok=True)
+          with (folder / (os.environ["TOPIC"] + ".json")).open("xb") as output:
+              output.write(data)
           PY
+          unset ARTICLE
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          file="web/editorial/$TOPIC.json"
+          git add -- "$file"
+          git commit --only -m "feat: publish $TOPIC practice guide" -- "$file"
+          git push origin HEAD:refs/heads/codex/always-on-web
+
+  publish:
+    needs: [write, commit]
+    if: >-
+      ${{ !cancelled() && needs.write.result == 'success' &&
+      (github.event_name == 'workflow_dispatch' || needs.commit.result == 'success') }}
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: Gak02/hrdata-generator/.github/workflows/pages.yml@codex/always-on-web
+
+  verify:
+    needs: [demand, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.demand.outputs.revision }}
+          persist-credentials: false
+      - name: Check the live guides, sitemap and verification files
+        env:
+          TOPIC: ${{ needs.demand.outputs.topic }}
+        run: |
+          python3 -m web.check_release
+          echo "Both languages verified on Pages. Dispatch trials stay private." >> "$GITHUB_STEP_SUMMARY"
