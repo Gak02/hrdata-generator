@@ -46,7 +46,7 @@ To add an exercise, register a new `Guide` with a unique slug and a bilingual fu
 
 ## Search and usage measurement
 
-The production build publishes a Search Console verification file for the [URL-prefix property](https://search.google.com/search-console?resource_id=https%3A%2F%2Fgak02.github.io%2Fhrdata-generator%2F). Keep this file in future releases. The sitemap URL stays fixed.
+The production build publishes two Search Console verification files for the [URL-prefix property](https://search.google.com/search-console?resource_id=https%3A%2F%2Fgak02.github.io%2Fhrdata-generator%2F). Keep both files in future releases. The sitemap URL stays fixed. See [weekly guide operations](EDITORIAL.md) for the separate Wednesday search workflow.
 
 The dedicated Google Analytics property uses Asia/Tokyo. Keep enhanced measurement off for this stream. Only canonical production pages, including the guide library and individual tutorials, load the Google tag after opt-in. Guide downloads use `dataset_type=sample`. Use page path to identify the exercise. The footer lets users change the choice. Blocking analytics does not prevent using the tool.
 

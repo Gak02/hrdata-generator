@@ -1,6 +1,17 @@
 # Search-driven practice guides
 
-The weekly Codex task reads only the [Search Console property for this site](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fgak02.github.io%2Fhrdata-generator%2F) in the signed-in browser on the Mac. The writing step needs that Mac and a valid Google session. GitHub Actions builds the static site from the web branch. The four pre-written Monday releases have their own calendar.
+The [weekly GitHub Actions workflow](https://github.com/Gak02/hrdata-generator/actions/workflows/search-guides.yml) on main runs Wednesdays at 10:00 Asia/Tokyo, including holidays. The four pre-written Monday releases keep their own calendar. The web branch holds the pipeline, exercises and Pages build. No Mac, browser session or paid inference endpoint is used.
+
+## Cloud operation
+
+- The reader queries only [this Search Console property](https://search.google.com/search-console/performance/search-analytics?resource_id=https%3A%2F%2Fgak02.github.io%2Fhrdata-generator%2F). A short-lived Google credential uses the webmasters.readonly scope. The dedicated service account itself is a verified owner of this URL prefix via a public HTML file. Workload Identity Federation restricts access to the main workflow in this repository. Protect both branches and keep the two verification files in production builds.
+- [Search selection](cloud_search.py) uses a 28-day window ending three days before the current Pacific date, with finalized web results only. It considers the top 1,000 by impressions among up to 25,000 returned rows. The API can omit queries. Only a reviewed [topic ID](cloud_topics.py) crosses the job boundary. The report stays in memory. No eligible topic means no generation or deployment.
+- The writer runs [Qwen3-4B](https://huggingface.co/Qwen/Qwen3-4B-GGUF) on a standard public Ubuntu runner with [llama.cpp](https://github.com/ggml-org/llama.cpp). Both downloads are pinned by digest. It sees a fixed exercise brief and metric names. SQL, labels and calculations come from reviewed code. Localized prose is machine-generated and can still contain mistakes. Add new intents only with independent computations, both translations of the answer and download tests.
+- A schedule can add one new JSON file per ISO week in Japan. After preview and tests, a separate job commits it with a fast-forward push. The workflow explicitly redeploys from a clean web checkout and checks the live pages. Failed checks before commit stop publication. If deployment fails after the commit, rerun the failed deployment and checks for that run.
+- Manual runs read the actual report, then separately exercise a fictional query if its topic and the week are available. Trial text stays on the disposable writing runner. Manual runs cannot commit and redeploy only the existing site after a successful trial.
+- Check the Actions summary for skipped demand, reader errors and deployment status. Public repositories can have schedules disabled after [60 days without repository activity](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule). Re-enable the workflow in Actions if that occurs.
+
+The steps below describe manual editorial checks for maintainers.
 
 ## Choose a question
 

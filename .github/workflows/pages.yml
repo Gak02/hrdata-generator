@@ -36,8 +36,10 @@ jobs:
           path: dist
 
   deploy:
-    # Installing the calendar on main runs a build-only rehearsal.
-    if: github.event_name == 'schedule' || github.ref == 'refs/heads/codex/always-on-web'
+    # Manual rehearsals redeploy a clean checkout, never the private trial draft.
+    if: >-
+      github.event_name == 'schedule' || github.ref == 'refs/heads/codex/always-on-web' ||
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10

@@ -16,7 +16,11 @@ from web.search_guides import load_story, stories
 
 def prepare(path: Path, rows: list[dict], today) -> Path:
     """Add a new file only. Committing, pushing and deploying are separate steps."""
-    winner = opportunities.select_intent(rows)
+    return prepare_selected(path, opportunities.select_intent(rows), today)
+
+
+def prepare_selected(path: Path, winner: str, today) -> Path:
+    """The cloud writer receives only the winning ID from the read-only job."""
     if winner in ("no_data", "no_candidate") or path.stem != winner:
         raise ValueError("No eligible matching topic")
     if any(
