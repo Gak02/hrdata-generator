@@ -11,6 +11,33 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  maintain-schedule:
+    # Keep this independent of Search Console, inference and article availability.
+    if: github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Check and refresh only this active schedule
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          endpoint="repos/Gak02/hrdata-generator/actions/workflows/search-guides.yml"
+          state=$(gh api "$endpoint" --jq '.state')
+          case "$state" in
+            active) ;;
+            disabled_manually|disabled_inactivity|disabled_fork)
+              echo "Inactive workflow left unchanged." >> "$GITHUB_STEP_SUMMARY"
+              exit 0 ;;
+            *) echo "Unexpected workflow state." >&2; exit 1 ;;
+          esac
+          status=$(gh api --method PUT "$endpoint/enable" --include | awk 'NR == 1 {print $2}')
+          test "$status" = 204
+          test "$(gh api "$endpoint" --jq '.state')" = active
+          echo "Weekly search guides active. GitHub accepted the schedule refresh (HTTP 204)." | tee -a "$GITHUB_STEP_SUMMARY"
+
   demand:
     if: github.repository == 'Gak02/hrdata-generator' && github.ref == 'refs/heads/main' && github.event.repository.private == false
     runs-on: ubuntu-24.04
